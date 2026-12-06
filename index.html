@@ -3,186 +3,807 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MinutePulse HR</title>
+  <title>MinutePulse HR — متابعة التقفيل</title>
   <style>
     *{box-sizing:border-box}
-    body{margin:0;padding:12px;font-family:Tahoma,sans-serif;background:#071124;color:#f8fafc;overflow-x:hidden}
-    .bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;background:#0e1d38;padding:10px;border-radius:12px;margin-bottom:12px}
-    .tabs{display:flex;flex-wrap:wrap;gap:6px}
-    button,input,select{padding:6px 10px;border-radius:8px;border:1px solid #334155;background:#081224;color:#fff;font-family:inherit}
-    button{cursor:pointer;font-weight:700}
-    .on{background:#38bdf8;color:#051020;border-color:#38bdf8}
-    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
-    .card{background:#0f1f3d;border:1px solid #243b66;border-radius:12px;padding:12px}
-    table{width:100%;border-collapse:collapse;background:#0f1f3d;border-radius:12px;overflow:hidden}
-    th,td{padding:8px;border-bottom:1px solid #1e293b;text-align:center;font-size:12px}
-    th{background:#16294d}
+    html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;background:#050a14;color:#f8fafc;font-family:'Segoe UI',Tahoma,sans-serif}
+    table{width:100%;table-layout:fixed;border-collapse:collapse}
+    th,td{word-break:break-word;overflow-wrap:anywhere}
+    input,select,button{max-width:100%;font-family:inherit}
+    @media print{
+      .no-print{display:none!important}
+      body{background:#fff;color:#000}
+    }
   </style>
 </head>
 <body>
-<div id="app"></div>
+<div id="cleanRoot"></div>
 <script>
 (()=>{
-const KEY="mp_clean_v1";
-const DEF_URL="https://script.google.com/macros/s/AKfycbxcBHTHUy8-6elfBwFbeuDQ8NOKS8y4MLMo5v2hMZ2qxolhN3_8cRXCugR3H8cD47Q/exec";
-const todayStr=()=>{const d=new Date();return d.toISOString().slice(0,10);};
-const db=Object.assign({emps:[],att:{},advs:[],url:DEF_URL},JSON.parse(localStorage.getItem(KEY)||"{}"));
-let tab="cards",month=todayStr().slice(0,7),day=todayStr();
+  const d=document;
+  const K1="hr_sys_v1",K2="hr_qr_ext",KL="mp_logo_b64";
+  const U="https://script.google.com/macros/s/AKfycbxcBHTHUy8-6elfBwFbeuDQ8NOKS8y4MLMo5v2hMZ2qxolhN3_8cRXCugR3H8cD47Q/exec";
 
-const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
-const calc=(emp,m)=>{
-  let p=0,a=0,late=0,ot=0,adv=0;
-  Object.keys(db.att||{}).forEach(dt=>{
-    if(!dt.startsWith(m+"-"))return;
-    const r=(db.att[dt]||{})[emp.id];
-    if(!r)return;
-    if(r.s==="p")p++;
-    if(r.s==="a")a++;
-    late+=(+r.late||0);
-    ot+=(+r.ot||0);
-  });
-  (db.advs||[]).forEach(x=>{if(x.empId===emp.id&&(x.month||month)===m)adv+=(+x.amt||0);});
-  const base=+emp.sal||0,dayR=base/26,minR=dayR/(8*60);
-  const net=base+(ot*minR)-(a*dayR)-(late*minR)-adv;
-  return{p,a,late,ot,adv,net};
-};
+  let st={};
+  try{st=JSON.parse(localStorage.getItem(K1)||"{}")||{};}catch(_){st={};}
+  st.emps=Array.isArray(st.emps)?st.emps:[];
+  st.att=st.att&&typeof st.att==="object"?st.att:{};
+  st.leaves=Array.isArray(st.leaves)?st.leaves:[];
+  st.advs=Array.isArray(st.advs)?st.advs:[];
+  st.set=Object.assign({days:26,hours:8,grace:15,ot:1,lateMult:1},st.set||{});
 
-const render=()=>{
-  let totNet=0,totAdv=0;
-  db.emps.forEach(e=>{const c=calc(e,month);totNet+=c.net;totAdv+=c.adv;});
+  let exRaw={};
+  try{exRaw=JSON.parse(localStorage.getItem(K2)||"{}")||{};}catch(_){exRaw={};}
+  let ex=Object.assign({geo:{lat:"",lng:"",radius:150},logs:[],url:U,lastSync:""},exRaw);
+  ex.geo=Object.assign({lat:"",lng:"",radius:150},ex.geo||{});
+  ex.logs=Array.isArray(ex.logs)?ex.logs:[];
 
-  document.getElementById("app").innerHTML=`
-    <div class="bar">
-      <div><b>MinutePulse HR</b> (${db.emps.length} موظف) | الشهر: <b>${month}</b> | سلف: <b>${totAdv.toFixed(0)}</b> | صافي: <b>${totNet.toFixed(0)}</b></div>
-      <div class="tabs">
-        <button class="${tab==="cards"?"on":""}" data-tab="cards">البطاقات</button>
-        <button class="${tab==="att"?"on":""}" data-tab="att">الحضور</button>
-        <button class="${tab==="adv"?"on":""}" data-tab="adv">السلف</button>
-        <button class="${tab==="emp"?"on":""}" data-tab="emp">الموظفين</button>
-        <button class="${tab==="set"?"on":""}" data-tab="set">الإعدادات</button>
+  const save=()=>{
+    try{
+      localStorage.setItem(K1,JSON.stringify(st));
+      localStorage.setItem(K2,JSON.stringify(ex));
+    }catch(_){}
+  };
+
+  const pad2=n=>String(n).padStart(2,"0");
+  const td=()=>{
+    const n=new Date();
+    return `${n.getFullYear()}-${pad2(n.getMonth()+1)}-${pad2(n.getDate())}`;
+  };
+  const nowHM=()=>{
+    const n=new Date();
+    return `${pad2(n.getHours())}:${pad2(n.getMinutes())}`;
+  };
+  const esc=v=>String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+  const t2m=v=>{
+    if(!v||typeof v!=="string"||!v.includes(":"))return null;
+    const parts=v.split(":");
+    const h=Number(parts[0]),m=Number(parts[1]);
+    return Number.isNaN(h)||Number.isNaN(m)?null:h*60+m;
+  };
+
+  const calcMin=(e,inV,outV)=>{
+    let late=0,ot=0;
+    const sIn=t2m(e.in||"09:00"),sOut=t2m(e.out||"17:00"),aIn=t2m(inV),aOut=t2m(outV),g=+st.set.grace||0;
+    if(sIn!==null&&aIn!==null){
+      let df=aIn-sIn;
+      if(df<-720)df+=1440;
+      if(df>g)late=df;
+    }
+    if(sOut!==null&&aOut!==null){
+      let nS=sOut,nA=aOut;
+      if(sIn!==null&&sOut<sIn)nS+=1440;
+      if(sIn!==null&&aOut<sIn)nA+=1440;
+      if(nA-nS>0)ot=nA-nS;
+    }
+    return{late,ot};
+  };
+
+  const distMeters=(lat1,lon1,lat2,lon2)=>{
+    const R=6371000,toRad=x=>x*Math.PI/180;
+    const dLat=toRad(lat2-lat1),dLon=toRad(lon2-lon1);
+    const a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)*Math.sin(dLon/2);
+    return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  };
+
+  const advForMonth=(empId,m)=>st.advs.filter(x=>x.empId===empId&&(x.month||td().slice(0,7))===m).reduce((s,x)=>s+(+(x.amount??x.amt)||0),0);
+
+  const payOne=(e,m)=>{
+    const days=Math.max(1,+st.set.days||26),hrs=Math.max(1,+st.set.hours||8),base=+(e.salary??e.sal)||0,dayR=base/days,minR=dayR/(hrs*60);
+    let p=0,lvD=0,unp=0,a=0,lm=0,om=0,manAdj=0;
+    Object.keys(st.att).forEach(dt=>{
+      if(!dt.startsWith(m+"-"))return;
+      const r=(st.att[dt]||{})[e.id];
+      if(!r)return;
+      if(r.s==="p")p++;
+      else if(r.s==="l"){lvD++;if(r.leaveType==="unpaid")unp++;}
+      else if(r.s==="a")a++;
+      lm+=(+r.late||0);
+      om+=(+r.ot||0);
+      manAdj+=(+r.adj||0);
+    });
+    const adv=advForMonth(e.id,m);
+    const abD=(a+unp)*dayR,lD=lm*minR*(+st.set.lateMult||1),oP=om*minR*(+st.set.ot||1);
+    return{base,p,lvD,a,lm,om,abD,lD,oP,adv,manAdj,net:base+oP+manAdj-abD-lD-adv};
+  };
+
+  const smartTag=(e,r)=>{
+    if(r.a>=3)return{t:"غياب متابعة",c:"#fb7185",bg:"rgba(244,63,94,.08)",alert:1};
+    if(r.adv>0&&r.base>0&&r.adv>=r.base*0.4)return{t:"سلفة مرتفعة",c:"#fbbf24",bg:"rgba(251,191,36,.08)",alert:1};
+    if(r.lm>=120)return{t:"تأخير مرتفع",c:"#fbbf24",bg:"rgba(251,191,36,.07)",alert:1};
+    if(r.om>=180)return{t:"إضافي عالي",c:"#34d399",bg:"rgba(52,211,153,.07)",alert:0};
+    return{t:"منتظم",c:"#38bdf8",bg:"transparent",alert:0};
+  };
+
+  const missingPastDays=(m)=>{
+    const t=td();
+    if(!t.startsWith(m+"-"))return[];
+    const dayNum=Number(t.slice(8,10)),res=[];
+    for(let i=1;i<dayNum;i++){
+      const k=`${m}-${pad2(i)}`,dm=st.att[k]||{};
+      if(st.emps.length&&!st.emps.some(e=>dm[e.id]&&dm[e.id].s))res.push(k);
+    }
+    return res;
+  };
+
+  const daysLeftInMonth=(m)=>{
+    const parts=m.split("-").map(Number);
+    const daysInM=new Date(parts[0],parts[1],0).getDate(),t=td();
+    if(!t.startsWith(m+"-"))return daysInM;
+    return Math.max(0,daysInM-Number(t.slice(8,10)));
+  };
+
+  const buildEmpReport=(e,m)=>{
+    const r=payOne(e,m),tg=smartTag(e,r);
+    return `تقفيل ${e.name} (${m}) [${tg.t}]\n• الأساسي: ${r.base}\n• حضور: ${r.p} | إجازة: ${r.lvD} | غياب: ${r.a}\n• تأخير: ${r.lm} د | إضافي: ${r.om} د\n• السلف: ${r.adv.toFixed(2)}\n• الصافي: ${r.net.toFixed(2)}`;
+  };
+
+  const copyTxt=async(txt)=>{
+    try{await navigator.clipboard.writeText(txt);alert("تم نسخ التقرير في الحافظة");}
+    catch(_){prompt("انسخ التقرير:",txt);}
+  };
+
+  const root=d.getElementById("cleanRoot");
+  root.style.cssText="display:block;width:100%;max-width:100%;min-height:100vh;color:#f8fafc;padding:12px;background:radial-gradient(ellipse 75% 50% at 50% 0%,rgba(14,165,233,.36),transparent 62%),radial-gradient(ellipse 65% 48% at 20% 96%,rgba(245,158,11,.26),transparent 60%),linear-gradient(180deg,#071326 0%,#050a14 52%,#090d16 100%)";
+
+  const fLogo=d.createElement("input");
+  fLogo.type="file";
+  fLogo.accept="image/*";
+  fLogo.style.display="none";
+  d.body.appendChild(fLogo);
+  fLogo.onchange=()=>{
+    const f=fLogo.files&&fLogo.files[0];
+    if(!f)return;
+    const r=new FileReader();
+    r.onload=()=>{try{localStorage.setItem(KL,r.result);}catch(_){}draw();};
+    r.readAsDataURL(f);
+  };
+
+  let cur="cards",syncMsg="",qrStatus="",camStream=null,camTimer=null;
+  let curM=td().slice(0,7);
+  let attDt=td();
+  let calEmp=st.emps[0]?st.emps[0].id:"";
+  let srchQ="";
+  let onlyAlert=false;
+
+  const stopCam=()=>{
+    if(camTimer){clearInterval(camTimer);camTimer=null;}
+    if(camStream){try{camStream.getTracks().forEach(t=>t.stop());}catch(_){}camStream=null;}
+  };
+
+  const tabs=[
+    ["cards","البطاقات الذكية"],
+    ["cal","الكالندر"],
+    ["att","الحضور اليومي"],
+    ["qr","QR واللوكيشن"],
+    ["adv","السلف"],
+    ["lv","الإجازات"],
+    ["emp","الموظفين"],
+    ["set","الإعدادات"]
+  ];
+
+  const logoHtml=()=>{
+    const s=localStorage.getItem(KL);
+    return s
+      ? `<img src="${s}" alt="Logo" style="width:44px;height:44px;object-fit:cover;border-radius:12px;border:1.5px solid rgba(251,191,36,.7)">`
+      : `<div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#0ea5e9,#6366f1);display:grid;place-items:center;font-weight:900">MP</div>`;
+  };
+
+  const exportCsv=(m)=>{
+    const rows=[["الاسم","الحالة الذكية","الوظيفة","الأساسي","حضور","إجازة","غياب","تأخير(د)","إضافي(د)","خصم غياب","خصم تأخير","أجر إضافي","السلف","الصافي"]];
+    st.emps.forEach(e=>{
+      const r=payOne(e,m),tg=smartTag(e,r);
+      rows.push([e.name,tg.t,e.job||"",r.base,r.p,r.lvD,r.a,r.lm,r.om,r.abD.toFixed(2),r.lD.toFixed(2),r.oP.toFixed(2),r.adv.toFixed(2),r.net.toFixed(2)]);
+    });
+    const csv="\uFEFF"+rows.map(x=>x.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const a=d.createElement("a");
+    a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
+    a.download=`payroll_${m}.csv`;
+    a.click();
+  };
+
+  const syncSheet=async(silent=false)=>{
+    const url=(ex.url||U).trim();
+    if(!url){if(!silent)alert("ضع رابط Web App أولاً");return;}
+    if(!silent){syncMsg="جاري المزامنة...";draw();}
+    try{
+      const res=await fetch(url,{
+        method:"POST",
+        headers:{"Content-Type":"text/plain;charset=utf-8"},
+        body:JSON.stringify({action:"sync",payload:{emps:st.emps,att:st.att,leaves:st.leaves,advs:st.advs,set:st.set}})
+      });
+      const txt=await res.text();
+      let data=null;
+      try{data=JSON.parse(txt);}catch(_){}
+      if(data&&data.ok&&data.data){
+        if(Array.isArray(data.data.emps)&&data.data.emps.length)st.emps=data.data.emps;
+        if(data.data.att&&typeof data.data.att==="object")st.att=Object.assign({},data.data.att,st.att);
+        if(Array.isArray(data.data.leaves)&&data.data.leaves.length)st.leaves=data.data.leaves;
+        if(Array.isArray(data.data.advs)&&data.data.advs.length)st.advs=data.data.advs;
+        if(!calEmp&&st.emps[0])calEmp=st.emps[0].id;
+      }
+      ex.lastSync=new Date().toLocaleString("ar-EG");
+      save();
+      syncMsg=`تمت المزامنة (${ex.lastSync})`;
+    }catch(err){
+      if(!silent)syncMsg="تعذر الاتصال بالشيت: "+(err&&err.message?err.message:"خطأ شبكة");
+    }
+    draw();
+  };
+
+  const punchByScan=(rawCode,mode="in")=>{
+    const clean=(rawCode||"").trim();
+    const emp=st.emps.find(e=>String(e.id)===clean||(e.name||"").trim().toLowerCase()===clean.toLowerCase());
+    if(!emp){qrStatus="لم يتم العثور على موظف مطابق لـ: "+clean;draw();return;}
+    const finish=(geoNote)=>{
+      const t=td(),hm=nowHM();
+      st.att[t]=st.att[t]||{};
+      const rec=Object.assign({s:"p",in:"",out:"",late:0,ot:0,adj:0},st.att[t][emp.id]);
+      rec.s="p";
+      if(mode==="out")rec.out=hm;
+      else if(!rec.in)rec.in=hm;
+      else rec.out=hm;
+      const c=calcMin(emp,rec.in,rec.out);
+      if(rec.in)rec.late=c.late;
+      if(rec.out)rec.ot=c.ot;
+      st.att[t][emp.id]=rec;
+      ex.logs.unshift({id:"l_"+Date.now(),time:new Date().toLocaleTimeString("ar-EG"),emp:emp.name,mode,hm,geo:geoNote});
+      ex.logs=ex.logs.slice(0,25);
+      save();
+      qrStatus=`تم تسجيل (${mode==="out"?"خروج":"دخول"}) ${emp.name} الساعة ${hm} — ${geoNote}`;
+      draw();
+    };
+    const gLat=parseFloat(ex.geo.lat),gLng=parseFloat(ex.geo.lng),rad=+(ex.geo.radius||150);
+    if(!Number.isNaN(gLat)&&!Number.isNaN(gLng)&&navigator.geolocation){
+      qrStatus="جاري التحقق من اللوكيشن...";
+      draw();
+      navigator.geolocation.getCurrentPosition(pos=>{
+        const dist=Math.round(distMeters(gLat,gLng,pos.coords.latitude,pos.coords.longitude));
+        if(dist>rad){qrStatus=`خارج النطاق المسموح (${dist}م من أصل ${rad}م) — لم يتم التسجيل`;draw();return;}
+        finish(`داخل النطاق (${dist}م)`);
+      },err=>{qrStatus="تعذر قراءة اللوكيشن: "+err.message;draw();},{enableHighAccuracy:true,timeout:8000});
+    }else{
+      finish("بدون تقييد لوكيشن");
+    }
+  };
+
+  const draw=()=>{
+    const m=curM,dt=attDt;
+    if(!calEmp&&st.emps[0])calEmp=st.emps[0].id;
+    let net=0,lm=0,om=0,advSum=0,baseSum=0;
+    st.emps.forEach(e=>{
+      const r=payOne(e,m);
+      net+=r.net;lm+=r.lm;om+=r.om;advSum+=r.adv;baseSum+=r.base;
+    });
+    const missDays=missingPastDays(m),remDays=daysLeftInMonth(m);
+    const mParts=m.split("-").map(Number);
+    const daysInM=new Date(mParts[0],mParts[1],0).getDate();
+    const firstDow=new Date(mParts[0],mParts[1]-1,1).getDay();
+
+    root.innerHTML=`
+    <div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:rgba(10,22,44,.9);padding:10px 12px;border-radius:14px;border:1px solid rgba(56,189,248,.3);margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:10px">
+        ${logoHtml()}
+        <div>
+          <div style="font-weight:900;font-size:15px">MinutePulse HR <span style="font-size:11px;color:#38bdf8">(${st.emps.length} موظف)</span></div>
+          <button id="bLogo" style="margin-top:3px;padding:2px 8px;font-size:10.5px;border-radius:6px;border:1px solid #334155;background:#16223d;color:#e2e8f0;cursor:pointer">تغيير اللوجو</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${tabs.map(([k,lbl])=>`<button data-go="${k}" style="padding:6px 10px;border-radius:8px;border:0;cursor:pointer;font-weight:700;font-size:12px;background:${cur===k?"#38bdf8":"#16223d"};color:${cur===k?"#050b16":"#e2e8f0"}">${lbl}</button>`).join("")}</div>
+    </div>
+
+    <div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:rgba(14,28,54,.88);border:1px solid rgba(251,191,36,.28);border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:12px">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <span>اليوم: <b style="color:#38bdf8">${td()}</b></span>
+        <span>الشهر: <b style="color:#fbbf24">${m}</b></span>
+        <span>متبقي: <b style="color:#fbbf24">${remDays} يوم</b></span>
+        <span>السلف: <b style="color:#fb7185">${advSum.toFixed(2)}</b></span>
+        <span>الصافي: <b style="color:#34d399">${net.toFixed(2)}</b></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <button id="bQuickSync" style="padding:5px 9px;border-radius:7px;border:0;background:#38bdf8;color:#050b16;font-weight:700;cursor:pointer;font-size:11px">تحديث من الشيت</button>
+        <button id="bStripAllP" style="padding:5px 9px;border-radius:7px;border:0;background:#10b981;color:#050b16;font-weight:700;cursor:pointer;font-size:11px">تحضير اليوم للكل</button>
+        <button id="bStripCsv" style="padding:5px 9px;border-radius:7px;border:0;background:#a855f7;color:#fff;font-weight:700;cursor:pointer;font-size:11px">تصدير CSV</button>
+        <button id="bStripPrt" style="padding:5px 9px;border-radius:7px;border:0;background:#fbbf24;color:#050b16;font-weight:700;cursor:pointer;font-size:11px">طباعة</button>
+        ${missDays.length?`<button id="bGoMiss" style="padding:5px 9px;border-radius:7px;border:0;background:#f43f5e;color:#fff;font-weight:700;cursor:pointer;font-size:11px">أيام ناقصة (${missDays.length})</button>`:""}
       </div>
     </div>
 
-    ${tab==="cards"?`
-      <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap">
-        <input type="month" id="mPick" value="${month}">
-      </div>
-      <div class="grid">
-        ${db.emps.map(e=>{
-          const c=calc(e,month);
-          return `<div class="card">
-            <div style="font-weight:700;font-size:15px;color:#38bdf8">${e.name}</div>
-            <div style="font-size:12px;color:#94a3b8;margin-bottom:8px">${e.job||"موظف"} • أساسي: ${+e.sal||0}</div>
-            <div style="font-size:12px">حضور: <b>${c.p}</b> | غياب: <b>${c.a}</b> | تأخير: <b>${c.late}د</b> | إضافي: <b>${c.ot}د</b></div>
-            <div style="margin-top:8px;font-size:13px;color:#fbbf24">سلف: <b>${c.adv.toFixed(0)}</b> | صافي: <b>${c.net.toFixed(0)}</b></div>
-          </div>`;
-        }).join("")||`<div class="card">أضف موظفين من تبويب "الموظفين" أولاً.</div>`}
-      </div>`:""}
+    <div style="background:rgba(9,19,38,.9);padding:12px;border-radius:14px;border:1px solid rgba(251,191,36,.24)">
+      ${cur==="cards"?`
+        <div class="no-print" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <input type="month" id="mInp" value="${m}" style="padding:6px 9px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+            <input id="srchInp" value="${esc(srchQ)}" placeholder="ابحث بالاسم أو الوظيفة..." style="padding:6px 10px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155;width:200px">
+            <button id="bAlertFlt" style="padding:6px 10px;border-radius:8px;border:1px solid ${onlyAlert?"#fbbf24":"#334155"};background:${onlyAlert?"rgba(251,191,36,.16)":"#16223d"};color:${onlyAlert?"#fbbf24":"#e2e8f0"};font-weight:700;cursor:pointer">${onlyAlert?"عرض الكل":"الاستثناءات فقط"}</button>
+          </div>
+          <div style="font-size:12px;color:#94a3b8">إجمالي الأساسي: <b>${baseSum.toFixed(2)}</b> • الدقائق: <b style="color:#fbbf24">${lm}ت</b> / <b style="color:#34d399">${om}ض</b></div>
+        </div>
 
-    ${tab==="att"?`
-      <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <input type="date" id="dPick" value="${day}">
-        <button id="allPresent" style="background:#10b981;color:#04120c">تحضير الكل</button>
-      </div>
-      <table>
-        <thead><tr><th>الاسم</th><th>الحالة</th><th>تأخير (د)</th><th>إضافي (د)</th></tr></thead>
-        <tbody>
-          ${db.emps.map(e=>{
-            const r=((db.att||{})[day]||{})[e.id]||{s:"",late:0,ot:0};
-            return `<tr>
-              <td><b>${e.name}</b></td>
-              <td><select data-eid="${e.id}" data-f="s"><option value="">-</option><option value="p" ${r.s==="p"?"selected":""}>حضور</option><option value="a" ${r.s==="a"?"selected":""}>غياب</option></select></td>
-              <td><input type="number" data-eid="${e.id}" data-f="late" value="${+r.late||0}" style="width:75px"></td>
-              <td><input type="number" data-eid="${e.id}" data-f="ot" value="${+r.ot||0}" style="width:75px"></td>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">
+          ${st.emps.filter(e=>{
+            const q=srchQ.trim().toLowerCase();
+            const matchQ=!q||(e.name||"").toLowerCase().includes(q)||(e.job||"").toLowerCase().includes(q);
+            const tg=smartTag(e,payOne(e,m));
+            return matchQ&&(!onlyAlert||tg.alert);
+          }).map(e=>{
+            const r=payOne(e,m),tg=smartTag(e,r);
+            return `<div style="background:linear-gradient(160deg,#13203a,#0c1528);border:1px solid ${tg.alert?tg.c:"rgba(56,189,248,.24)"};border-radius:14px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
+                <div>
+                  <div style="font-weight:900;font-size:14.5px;color:#38bdf8">${esc(e.name)}</div>
+                  <div style="font-size:11px;color:#94a3b8">${esc(e.job||"-")} • ${esc(e.in||"09:00")}-${esc(e.out||"17:00")}</div>
+                </div>
+                <span style="padding:2px 7px;border-radius:99px;border:1px solid ${tg.c};color:${tg.c};font-size:10px;font-weight:800">${tg.t}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(7,13,27,.65);padding:6px;border-radius:10px;text-align:center;font-size:11px">
+                <div><div style="color:#94a3b8">حضور</div><b style="color:#34d399">${r.p}</b></div>
+                <div><div style="color:#94a3b8">غياب</div><b style="color:#fb7185">${r.a}</b></div>
+                <div><div style="color:#94a3b8">تأخير</div><b style="color:#fbbf24">${r.lm}د</b></div>
+                <div><div style="color:#94a3b8">إضافي</div><b style="color:#34d399">${r.om}د</b></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px">
+                <span>أساسي: <b>${r.base}</b></span>
+                <span>سلف: <b style="color:#fb7185">${r.adv.toFixed(2)}</b></span>
+                <span>صافي: <b style="color:#fbbf24;font-size:13.5px">${r.net.toFixed(2)}</b></span>
+              </div>
+              <div class="no-print" style="display:flex;gap:6px">
+                <input type="number" data-qadvamt="${esc(e.id)}" placeholder="سلفة فورية..." style="flex:1;min-width:0;padding:5px 7px;border-radius:7px;background:#070d1b;color:#fff;border:1px solid #334155;font-size:11px">
+                <button data-qadvbtn="${esc(e.id)}" style="padding:5px 9px;border-radius:7px;border:0;background:#10b981;color:#050b16;font-weight:700;cursor:pointer;font-size:11px">+ سلفة</button>
+              </div>
+              <div class="no-print" style="display:flex;gap:5px">
+                <button data-opencal="${esc(e.id)}" style="flex:1;padding:5px;border-radius:8px;border:0;background:#16223d;color:#e2e8f0;font-weight:700;cursor:pointer;font-size:11px">الكالندر</button>
+                <button data-openatt="${esc(e.id)}" style="flex:1;padding:5px;border-radius:8px;border:0;background:#16223d;color:#38bdf8;font-weight:700;cursor:pointer;font-size:11px">اليوم</button>
+                <button data-cpemp="${esc(e.id)}" style="flex:1;padding:5px;border-radius:8px;border:0;background:#fbbf24;color:#050b16;font-weight:700;cursor:pointer;font-size:11px">نسخ</button>
+              </div>
+            </div>`;
+          }).join("")||`<p style="color:#94a3b8">لا توجد بطاقات مطابقة — أضف موظفين من تبويب "الموظفين"</p>`}
+        </div>`:""}
+
+      ${cur==="cal"?`
+        <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h3 style="margin:0;font-size:15px">الكالندر الذكية من 1 إلى ${daysInM} (${m})</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input type="month" id="calM" value="${m}" style="padding:6px 8px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+            <select id="calEmp" style="padding:6px 8px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">${st.emps.map(e=>`<option value="${esc(e.id)}" ${calEmp===e.id?"selected":""}>${esc(e.name)}</option>`).join("")}</select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">
+          ${["الأحد","الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"].map(w=>`<div style="text-align:center;font-size:11px;color:#94a3b8;padding:4px">${w}</div>`).join("")}
+          ${Array.from({length:firstDow}).map(()=>`<div></div>`).join("")}
+          ${Array.from({length:daysInM},(_,i)=>{
+            const dayNum=i+1,dateStr=`${m}-${pad2(dayNum)}`;
+            const rec=(st.att[dateStr]||{})[calEmp]||{};
+            const statusLabel=rec.s==="p"?"حضور":rec.s==="l"?"إجازة":rec.s==="a"?"غياب":"-";
+            const borderCol=rec.s==="p"?"#10b981":rec.s==="l"?"#38bdf8":rec.s==="a"?"#f43f5e":"#334155";
+            const bgCol=rec.s==="p"?"rgba(16,185,129,.12)":rec.s==="l"?"rgba(56,189,248,.12)":rec.s==="a"?"rgba(244,63,94,.12)":"#121e36";
+            const isToday=dateStr===td();
+            return `<div data-pickday="${dateStr}" style="cursor:pointer;background:${bgCol};border:1.5px solid ${isToday?"#fbbf24":borderCol};border-radius:8px;padding:6px;min-height:66px;display:flex;flex-direction:column;justify-content:space-between">
+              <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12.5px">${dayNum}</b><span style="font-size:10px;color:#cbd5e1">${statusLabel}</span></div>
+              <div style="font-size:10px;color:#fbbf24">${rec.late?`${rec.late}ت `:""}${rec.ot?`${rec.ot}ض`:""}</div>
+              <div style="font-size:9.5px;color:#94a3b8">${esc(rec.in||"--:--")}-${esc(rec.out||"--:--")}</div>
+            </div>`;
+          }).join("")}
+        </div>`:""}
+
+      ${cur==="att"?`
+        <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h3 style="margin:0;font-size:15px">الحضور والتعديل (${dt})</h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <input type="date" id="dtInp" value="${dt}" style="padding:6px 8px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+            <button id="bAllP" style="padding:6px 10px;border-radius:8px;border:0;background:#10b981;color:#050b16;font-weight:700;cursor:pointer;font-size:11.5px">تحضير الكل</button>
+            <button id="bFrom1" style="padding:6px 10px;border-radius:8px;border:0;background:#38bdf8;color:#050b16;font-weight:700;cursor:pointer;font-size:11.5px">من يوم 1 لليوم</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr style="background:#16223d;font-size:11px">
+            <th style="padding:6px;width:15%">الاسم</th>
+            <th style="padding:6px;width:11%">الحالة</th>
+            <th style="padding:6px;width:12%">دخول</th>
+            <th style="padding:6px;width:12%">خروج</th>
+            <th style="padding:6px;width:9%">تأخير(د)</th>
+            <th style="padding:6px;width:9%">إضافي(د)</th>
+            <th style="padding:6px;width:9%">تسوية(±)</th>
+            <th style="padding:6px;width:15%">وقت فوري</th>
+            <th style="padding:6px;width:8%">مسح</th>
+          </tr></thead>
+          <tbody style="font-size:11.5px">${st.emps.map(e=>{
+            const r=(st.att[dt]||{})[e.id]||{s:"",in:"",out:"",late:0,ot:0,adj:0},tg=smartTag(e,payOne(e,m));
+            return `<tr style="background:${tg.bg}">
+              <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><b>${esc(e.name)}</b></td>
+              <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><select data-id="${esc(e.id)}" data-k="s" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#fff;border:1px solid #334155"><option value="">-</option><option value="p" ${r.s==="p"?"selected":""}>حضور</option><option value="l" ${r.s==="l"?"selected":""}>إجازة</option><option value="a" ${r.s==="a"?"selected":""}>غياب</option></select></td>
+              <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><input type="time" data-id="${esc(e.id)}" data-k="in" value="${esc(r.in||"")}" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#fff;border:1px solid #334155"></td>
+              <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><input type="time" data-id="${esc(e.id)}" data-k="out" value="${esc(r.out||"")}" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#fff;border:1px solid #334155"></td>
+              <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><input type="number" data-id="${esc(e.id)}" data-k="late" value="${+r.late||0}" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#fbbf24;border:1px solid #334155"></td>
+              <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><input type="number" data-id="${esc(e.id)}" data-k="ot" value="${+r.ot||0}" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#34d399;border:1px solid #334155"></td>
+              <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><input type="number" data-id="${esc(e.id)}" data-k="adj" value="${+r.adj||0}" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#38bdf8;border:1px solid #334155"></td>
+              <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center">
+                <button data-nowin="${esc(e.id)}" style="padding:3px 6px;border-radius:6px;border:0;background:#38bdf8;color:#050b16;font-weight:700;cursor:pointer;font-size:10.5px;margin-bottom:2px">دخول</button>
+                <button data-nowout="${esc(e.id)}" style="padding:3px 6px;border-radius:6px;border:0;background:#fbbf24;color:#050b16;font-weight:700;cursor:pointer;font-size:10.5px">خروج</button>
+              </td>
+              <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><button data-clr="${esc(e.id)}" style="padding:4px 6px;border-radius:6px;border:0;background:#334155;color:#fff;cursor:pointer;font-size:10.5px">مسح</button></td>
             </tr>`;
-          }).join("")}
-        </tbody>
-      </table>`:""}
+          }).join("")||`<tr><td colspan="9" style="padding:10px;text-align:center">لا يوجد موظفون</td></tr>`}</tbody>
+        </table>`:""}
 
-    ${tab==="adv"?`
-      <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap">
-        <select id="advEmp">${db.emps.map(e=>`<option value="${e.id}">${e.name}</option>`).join("")}</select>
-        <input type="number" id="advAmt" placeholder="مبلغ السلفة">
-        <button id="addAdv" style="background:#10b981;color:#04120c">إضافة سلفة</button>
-      </div>
-      <table>
-        <thead><tr><th>الموظف</th><th>الشهر</th><th>المبلغ</th><th>حذف</th></tr></thead>
-        <tbody>
-          ${db.advs.map(x=>{
-            const emp=db.emps.find(e=>e.id===x.empId);
-            return `<tr><td>${emp?emp.name:x.empId}</td><td>${x.month||month}</td><td>${+x.amt||0}</td><td><button data-deladv="${x.id}" style="background:#ef4444">حذف</button></td></tr>`;
-          }).join("")}
-        </tbody>
-      </table>`:""}
+      ${cur==="qr"?`
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:14px">
+          <div style="background:rgba(15,28,54,.85);border:1px solid rgba(56,189,248,.28);border-radius:12px;padding:12px">
+            <h3 style="margin:0 0 8px;font-size:14px;color:#38bdf8">إعداد اللوكيشن (نطاق الفرع)</h3>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px">
+              <div><label style="font-size:10.5px;color:#94a3b8">Lat</label><input id="gLat" value="${esc(ex.geo.lat||"")}" placeholder="30.0444" style="width:100%;padding:6px;border-radius:7px;background:#070d1b;color:#fff;border:1px solid #334155;font-size:11.5px"></div>
+              <div><label style="font-size:10.5px;color:#94a3b8">Lng</label><input id="gLng" value="${esc(ex.geo.lng||"")}" placeholder="31.2357" style="width:100%;padding:6px;border-radius:7px;background:#070d1b;color:#fff;border:1px solid #334155;font-size:11.5px"></div>
+              <div><label style="font-size:10.5px;color:#94a3b8">النطاق (متر)</label><input id="gRad" type="number" value="${+ex.geo.radius||150}" style="width:100%;padding:6px;border-radius:7px;background:#070d1b;color:#fff;border:1px solid #334155;font-size:11.5px"></div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button id="bGetLoc" style="padding:6px 10px;border-radius:7px;border:0;background:#38bdf8;color:#050b16;font-weight:700;cursor:pointer;font-size:11.5px">التقاط موقعي الحالي</button>
+              <button id="bSaveGeo" style="padding:6px 10px;border-radius:7px;border:0;background:#10b981;color:#050b16;font-weight:700;cursor:pointer;font-size:11.5px">حفظ النطاق</button>
+            </div>
+          </div>
 
-    ${tab==="emp"?`
-      <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap">
-        <input id="eName" placeholder="اسم الموظف">
-        <input id="eJob" placeholder="الوظيفة">
-        <input type="number" id="eSal" placeholder="الراتب الأساسي" value="9000">
-        <button id="addEmp" style="background:#10b981;color:#04120c">إضافة</button>
-      </div>
-      <table>
-        <thead><tr><th>الاسم</th><th>الوظيفة</th><th>الراتب</th><th>حذف</th></tr></thead>
-        <tbody>
-          ${db.emps.map(e=>`<tr><td>${e.name}</td><td>${e.job||"-"}</td><td>${+e.sal||0}</td><td><button data-delemp="${e.id}" style="background:#ef4444">حذف</button></td></tr>`).join("")}
-        </tbody>
-      </table>`:""}
+          <div style="background:rgba(15,28,54,.85);border:1px solid rgba(251,191,36,.28);border-radius:12px;padding:12px">
+            <h3 style="margin:0 0 8px;font-size:14px;color:#fbbf24">الاسكان وتسجيل الحضور</h3>
+            <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+              <select id="qrEmpSel" style="flex:1;min-width:130px;padding:6px;border-radius:7px;background:#070d1b;color:#fff;border:1px solid #334155;font-size:11.5px">${st.emps.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("")}</select>
+              <input id="qrCodeInp" placeholder="كود الموظف أو امسح..." style="flex:1;min-width:120px;padding:6px;border-radius:7px;background:#070d1b;color:#fff;border:1px solid #334155;font-size:11.5px">
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button id="bQrIn" style="padding:6px 10px;border-radius:7px;border:0;background:#10b981;color:#050b16;font-weight:700;cursor:pointer;font-size:11.5px">تسجيل دخول</button>
+              <button id="bQrOut" style="padding:6px 10px;border-radius:7px;border:0;background:#fbbf24;color:#050b16;font-weight:700;cursor:pointer;font-size:11.5px">تسجيل خروج</button>
+              <button id="bCamToggle" style="padding:6px 10px;border-radius:7px;border:0;background:#6366f1;color:#fff;font-weight:700;cursor:pointer;font-size:11.5px">${camStream?"إيقاف الكاميرا":"فتح كاميرا الاسكان"}</button>
+            </div>
+            <video id="qrVid" playsinline style="display:${camStream?"block":"none"};width:100%;max-height:180px;margin-top:8px;border-radius:8px;background:#000"></video>
+          </div>
+        </div>
 
-    ${tab==="set"?`
-      <div class="card" style="max-width:520px">
-        <div style="margin-bottom:8px">رابط Google Sheets Web App:</div>
-        <input id="sheetUrl" value="${db.url||""}" style="width:100%;margin-bottom:10px">
-        <button id="saveSet" style="background:#10b981;color:#04120c">حفظ</button>
-        <button id="syncNow" style="background:#38bdf8;color:#051020">مزامنة الآن</button>
-        <div id="syncSt" style="margin-top:8px;font-size:12px;color:#38bdf8"></div>
-      </div>`:""}
-  `;
+        <div style="margin-bottom:10px;font-size:12px;color:#34d399">${esc(qrStatus)}</div>
 
-  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();});
-  if(document.getElementById("mPick"))document.getElementById("mPick").onchange=e=>{month=e.target.value;render();};
-  if(document.getElementById("dPick"))document.getElementById("dPick").onchange=e=>{day=e.target.value;render();};
-  if(document.getElementById("allPresent"))document.getElementById("allPresent").onclick=()=>{
-    db.att[day]=db.att[day]||{};
-    db.emps.forEach(e=>{db.att[day][e.id]=Object.assign({s:"p",late:0,ot:0},db.att[day][e.id],{s:"p"});});
-    save();render();
-  };
-  document.querySelectorAll("[data-eid]").forEach(el=>el.onchange=()=>{
-    const id=el.dataset.eid,f=el.dataset.f;
-    db.att[day]=db.att[day]||{};
-    db.att[day][id]=Object.assign({s:"",late:0,ot:0},db.att[day][id]);
-    db.att[day][id][f]=f==="s"?el.value:(+el.value||0);
-    save();render();
-  });
-  if(document.getElementById("addEmp"))document.getElementById("addEmp").onclick=()=>{
-    const name=document.getElementById("eName").value.trim();
-    if(!name)return;
-    db.emps.push({id:"u_"+Date.now(),name,job:document.getElementById("eJob").value.trim(),sal:+document.getElementById("eSal").value||0});
-    save();render();
-  };
-  document.querySelectorAll("[data-delemp]").forEach(b=>b.onclick=()=>{db.emps=db.emps.filter(e=>e.id!==b.dataset.delemp);save();render();});
-  if(document.getElementById("addAdv"))document.getElementById("addAdv").onclick=()=>{
-    const empId=document.getElementById("advEmp").value,amt=+document.getElementById("advAmt").value||0;
-    if(!empId||amt<=0)return;
-    db.advs.unshift({id:"a_"+Date.now(),empId,month,amt});
-    save();render();
-  };
-  document.querySelectorAll("[data-deladv]").forEach(b=>b.onclick=()=>{db.advs=db.advs.filter(x=>x.id!==b.dataset.deladv);save();render();});
-  if(document.getElementById("saveSet"))document.getElementById("saveSet").onclick=()=>{
-    db.url=document.getElementById("sheetUrl").value.trim();save();
-    document.getElementById("syncSt").textContent="تم الحفظ";
-  };
-  if(document.getElementById("syncNow"))document.getElementById("syncNow").onclick=async()=>{
-    const stEl=document.getElementById("syncSt");
-    stEl.textContent="جاري الإرسال...";
-    try{
-      await fetch(db.url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:"sync",payload:db})});
-      stEl.textContent="تم إرسال البيانات للشيت";
-    }catch(e){stEl.textContent="حصل خطأ: "+e.message;}
-  };
-};
+        <h4 style="margin:0 0 6px;font-size:13px">أكواد QR للموظفين</h4>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-bottom:14px">
+          ${st.emps.map(e=>{
+            const qrUrl="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data="+encodeURIComponent(e.id);
+            return `<div style="background:#0f1c36;border:1px solid #334155;border-radius:10px;padding:8px;text-align:center">
+              <img src="${qrUrl}" alt="QR" style="width:96px;height:96px;border-radius:6px;background:#fff;padding:3px">
+              <div style="font-weight:700;font-size:12px;margin-top:4px">${esc(e.name)}</div>
+              <div style="font-size:10px;color:#94a3b8">${esc(e.id)}</div>
+            </div>`;
+          }).join("")||`<div style="color:#94a3b8;font-size:12px">أضف موظفين أولاً لتوليد QR</div>`}
+        </div>
 
-render();
+        <h4 style="margin:0 0 6px;font-size:13px">سجل الحركات بالاسكان/اللوكيشن</h4>
+        <table>
+          <thead><tr style="background:#16223d;font-size:11px"><th style="padding:6px">الوقت</th><th style="padding:6px">الموظف</th><th style="padding:6px">النوع</th><th style="padding:6px">الساعة</th><th style="padding:6px">اللوكيشن</th></tr></thead>
+          <tbody style="font-size:11.5px">${ex.logs.map(l=>`<tr>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center">${esc(l.time)}</td>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><b>${esc(l.emp)}</b></td>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center">${l.mode==="out"?"خروج":"دخول"}</td>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center">${esc(l.hm)}</td>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center">${esc(l.geo)}</td>
+          </tr>`).join("")||`<tr><td colspan="5" style="padding:10px;text-align:center">لا توجد حركات مسجلة بعد</td></tr>`}</tbody>
+        </table>`:""}
+
+      ${cur==="adv"?`
+        <h3 style="margin:0 0 10px;font-size:15px">إدارة السلف (${m})</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px">
+          <select id="advE" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">${st.emps.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("")}</select>
+          <input type="month" id="advM" value="${m}" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+          <input type="number" id="advAmt" placeholder="قيمة السلفة" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+          <input id="advNote" placeholder="ملاحظة" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+          <button id="bAddAdv" style="padding:7px;border-radius:8px;border:0;background:#10b981;color:#050b16;font-weight:700;cursor:pointer">تسجيل سلفة</button>
+        </div>
+        <table>
+          <thead><tr style="background:#16223d;font-size:11.5px"><th style="padding:7px">الموظف</th><th style="padding:7px">الشهر</th><th style="padding:7px">المبلغ</th><th style="padding:7px">ملاحظة</th><th style="padding:7px">حذف</th></tr></thead>
+          <tbody style="font-size:12px">${st.advs.map(x=>{
+            const emp=st.emps.find(e=>e.id===x.empId);
+            const amt=+(x.amount??x.amt)||0;
+            return `<tr>
+              <td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center"><b>${esc(emp?emp.name:x.empId)}</b></td>
+              <td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center">${esc(x.month||m)}</td>
+              <td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center;color:#fb7185"><b>${amt.toFixed(2)}</b></td>
+              <td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center">${esc(x.note||"-")}</td>
+              <td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center"><button data-dadv="${esc(x.id)}" style="padding:4px 8px;border-radius:6px;border:0;background:#f43f5e;color:#fff;cursor:pointer">حذف</button></td>
+            </tr>`;
+          }).join("")||`<tr><td colspan="5" style="padding:10px;text-align:center">لا توجد سلف</td></tr>`}</tbody>
+        </table>`:""}
+
+      ${cur==="lv"?`
+        <h3 style="margin:0 0 10px;font-size:15px">إضافة إجازة</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px">
+          <select id="lvE" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">${st.emps.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("")}</select>
+          <select id="lvT" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155"><option value="paid">مدفوعة</option><option value="casual">عارضة</option><option value="sick">مرضي</option><option value="unpaid">بدون أجر</option></select>
+          <input type="date" id="lvF" value="${m}-01" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+          <input type="date" id="lvTo" value="${m}-01" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+          <button id="bAddLv" style="padding:7px;border-radius:8px;border:0;background:#10b981;color:#050b16;font-weight:700;cursor:pointer">تسجيل إجازة</button>
+        </div>
+        <table>
+          <thead><tr style="background:#16223d;font-size:11.5px"><th style="padding:7px">الموظف</th><th style="padding:7px">النوع</th><th style="padding:7px">من</th><th style="padding:7px">إلى</th><th style="padding:7px">الأيام</th><th style="padding:7px">حذف</th></tr></thead>
+          <tbody style="font-size:12px">${st.leaves.map(x=>{
+            const emp=st.emps.find(e=>e.id===x.empId);
+            return `<tr><td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center"><b>${esc(emp?emp.name:x.empId)}</b></td><td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center">${esc(x.type)}</td><td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center">${esc(x.from)}</td><td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center">${esc(x.to)}</td><td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center">${x.days||1}</td><td style="padding:6px;border-bottom:1px solid #1e293b;text-align:center"><button data-dlv="${esc(x.id)}" style="padding:4px 8px;border-radius:6px;border:0;background:#f43f5e;color:#fff;cursor:pointer">حذف</button></td></tr>`;
+          }).join("")||`<tr><td colspan="6" style="padding:10px;text-align:center">لا توجد إجازات</td></tr>`}</tbody>
+        </table>`:""}
+
+      ${cur==="emp"?`
+        <h3 style="margin:0 0 10px;font-size:15px">إضافة وتعديل الموظفين</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px">
+          <input id="nName" placeholder="الاسم" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+          <input id="nJob" value="poc" placeholder="الوظيفة" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+          <input id="nSal" type="number" value="9000" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+          <input id="nIn" type="time" value="09:00" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+          <input id="nOut" type="time" value="17:00" style="padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155">
+          <button id="bAddE" style="padding:7px;border-radius:8px;border:0;background:#10b981;color:#050b16;font-weight:700;cursor:pointer">إضافة</button>
+        </div>
+        <table>
+          <thead><tr style="background:#16223d;font-size:11.5px"><th style="padding:6px">الاسم</th><th style="padding:6px">الوظيفة</th><th style="padding:6px">الراتب</th><th style="padding:6px">دخول</th><th style="padding:6px">خروج</th><th style="padding:6px">حذف</th></tr></thead>
+          <tbody style="font-size:12px">${st.emps.map(e=>`<tr>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><input data-eid="${esc(e.id)}" data-ek="name" value="${esc(e.name||"")}" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#fff;border:1px solid #334155"></td>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><input data-eid="${esc(e.id)}" data-ek="job" value="${esc(e.job||"")}" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#fff;border:1px solid #334155"></td>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><input type="number" data-eid="${esc(e.id)}" data-ek="salary" value="${+(e.salary??e.sal)||0}" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#fff;border:1px solid #334155"></td>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><input type="time" data-eid="${esc(e.id)}" data-ek="in" value="${esc(e.in||"09:00")}" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#fff;border:1px solid #334155"></td>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><input type="time" data-eid="${esc(e.id)}" data-ek="out" value="${esc(e.out||"17:00")}" style="width:100%;padding:4px;border-radius:6px;background:#070d1b;color:#fff;border:1px solid #334155"></td>
+            <td style="padding:5px;border-bottom:1px solid #1e293b;text-align:center"><button data-dele="${esc(e.id)}" style="padding:4px 8px;border-radius:6px;border:0;background:#f43f5e;color:#fff;cursor:pointer">حذف</button></td>
+          </tr>`).join("")||`<tr><td colspan="6" style="padding:10px;text-align:center">لا يوجد موظفون</td></tr>`}</tbody>
+        </table>`:""}
+
+      ${cur==="set"?`
+        <h3 style="margin:0 0 10px;font-size:15px">الإعدادات والمزامنة</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px">
+          <div><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:4px">أيام الشهر</label><input id="sDays" type="number" value="${st.set.days||26}" style="width:100%;padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155"></div>
+          <div><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:4px">ساعات اليوم</label><input id="sHrs" type="number" value="${st.set.hours||8}" style="width:100%;padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155"></div>
+          <div><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:4px">سماح التأخير (د)</label><input id="sGr" type="number" value="${st.set.grace||15}" style="width:100%;padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155"></div>
+        </div>
+        <div style="margin-bottom:12px"><label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:4px">رابط Web App</label><input id="sUrl" value="${esc(ex.url||U)}" style="width:100%;padding:7px;border-radius:8px;background:#070d1b;color:#fff;border:1px solid #334155"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button id="bSvS" style="padding:7px 14px;border-radius:8px;border:0;background:#10b981;color:#050b16;font-weight:700;cursor:pointer">حفظ الإعدادات</button>
+          <button id="bSync" style="padding:7px 14px;border-radius:8px;border:0;background:#38bdf8;color:#050b16;font-weight:700;cursor:pointer">مزامنة الآن مع الشيت</button>
+        </div>
+        <div style="margin-top:10px;font-size:12px;color:#cbd5e1">${esc(syncMsg||(ex.lastSync?`آخر مزامنة: ${ex.lastSync}`:""))}</div>`:""}
+    </div>`;
+
+    root.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{if(b.dataset.go!=="qr")stopCam();cur=b.dataset.go;draw();});
+    const bLogo=d.getElementById("bLogo");if(bLogo)bLogo.onclick=()=>fLogo.click();
+
+    const markAll=(targetDate)=>{
+      st.att[targetDate]=st.att[targetDate]||{};
+      st.emps.forEach(e=>{
+        if((st.att[targetDate][e.id]||{}).s!=="l"){
+          st.att[targetDate][e.id]=Object.assign({in:e.in||"09:00",out:"",late:0,ot:0,adj:0},st.att[targetDate][e.id],{s:"p"});
+        }
+      });
+      save();draw();
+    };
+
+    const bQuickSync=d.getElementById("bQuickSync");if(bQuickSync)bQuickSync.onclick=()=>syncSheet(false);
+    const bStripAllP=d.getElementById("bStripAllP");if(bStripAllP)bStripAllP.onclick=()=>markAll(td());
+    const bStripCsv=d.getElementById("bStripCsv");if(bStripCsv)bStripCsv.onclick=()=>exportCsv(m);
+    const bStripPrt=d.getElementById("bStripPrt");if(bStripPrt)bStripPrt.onclick=()=>window.print();
+    const bMiss=d.getElementById("bGoMiss");if(bMiss)bMiss.onclick=()=>{attDt=missDays[0];cur="att";draw();};
+
+    if(cur==="cards"){
+      const mInp=d.getElementById("mInp");
+      if(mInp)mInp.onchange=e=>{if(e.target.value){curM=e.target.value;draw();}};
+      const si=d.getElementById("srchInp");
+      if(si)si.oninput=()=>{
+        srchQ=si.value;
+        draw();
+        const ni=d.getElementById("srchInp");
+        if(ni){ni.focus();ni.setSelectionRange(ni.value.length,ni.value.length);}
+      };
+      const bAlertFlt=d.getElementById("bAlertFlt");
+      if(bAlertFlt)bAlertFlt.onclick=()=>{onlyAlert=!onlyAlert;draw();};
+      root.querySelectorAll("[data-opencal]").forEach(b=>b.onclick=()=>{calEmp=b.dataset.opencal;cur="cal";draw();});
+      root.querySelectorAll("[data-openatt]").forEach(b=>b.onclick=()=>{attDt=td();cur="att";draw();});
+      root.querySelectorAll("[data-cpemp]").forEach(b=>b.onclick=()=>{
+        const emp=st.emps.find(x=>x.id===b.dataset.cpemp);
+        if(emp)copyTxt(buildEmpReport(emp,m));
+      });
+      root.querySelectorAll("[data-qadvbtn]").forEach(b=>b.onclick=()=>{
+        const id=b.dataset.qadvbtn;
+        const inp=Array.from(root.querySelectorAll("[data-qadvamt]")).find(x=>x.dataset.qadvamt===id);
+        const amt=+(inp&&inp.value)||0;
+        if(amt<=0)return alert("أدخل مبلغ السلفة");
+        st.advs.unshift({id:"adv_"+Date.now(),empId:id,month:m,amount:amt,note:"سلفة فورية"});
+        save();draw();
+      });
+    }
+
+    if(cur==="cal"){
+      const calM=d.getElementById("calM");
+      if(calM)calM.onchange=e=>{if(e.target.value){curM=e.target.value;draw();}};
+      const calEmpEl=d.getElementById("calEmp");
+      if(calEmpEl)calEmpEl.onchange=e=>{calEmp=e.target.value;draw();};
+      root.querySelectorAll("[data-pickday]").forEach(box=>box.onclick=()=>{attDt=box.dataset.pickday;cur="att";draw();});
+    }
+
+    if(cur==="att"){
+      const dtInp=d.getElementById("dtInp");
+      if(dtInp)dtInp.onchange=e=>{if(e.target.value){attDt=e.target.value;draw();}};
+      const bAllP=d.getElementById("bAllP");
+      if(bAllP)bAllP.onclick=()=>markAll(dt);
+      const bFrom1=d.getElementById("bFrom1");
+      if(bFrom1)bFrom1.onclick=()=>{
+        const parts=dt.split("-").map(Number);
+        for(let day=1;day<=parts[2];day++){
+          const k=`${parts[0]}-${pad2(parts[1])}-${pad2(day)}`;
+          st.att[k]=st.att[k]||{};
+          st.emps.forEach(e=>{
+            if(!(st.att[k][e.id]&&st.att[k][e.id].s)){
+              st.att[k][e.id]={s:"p",in:e.in||"09:00",out:"",late:0,ot:0,adj:0};
+            }
+          });
+        }
+        save();draw();
+      };
+      const applyQuickTime=(empId,field)=>{
+        const emp=st.emps.find(x=>x.id===empId);
+        if(!emp)return;
+        st.att[dt]=st.att[dt]||{};
+        const rec=Object.assign({s:"p",in:"",out:"",late:0,ot:0,adj:0},st.att[dt][empId]);
+        rec.s="p";rec[field]=nowHM();
+        const c=calcMin(emp,rec.in,rec.out);
+        if(rec.in)rec.late=c.late;
+        if(rec.out)rec.ot=c.ot;
+        st.att[dt][empId]=rec;
+        save();draw();
+      };
+      root.querySelectorAll("[data-nowin]").forEach(b=>b.onclick=()=>applyQuickTime(b.dataset.nowin,"in"));
+      root.querySelectorAll("[data-nowout]").forEach(b=>b.onclick=()=>applyQuickTime(b.dataset.nowout,"out"));
+      root.querySelectorAll("[data-clr]").forEach(b=>b.onclick=()=>{
+        if(st.att[dt]){delete st.att[dt][b.dataset.clr];save();draw();}
+      });
+      root.querySelectorAll("[data-id]").forEach(el=>el.onchange=()=>{
+        const id=el.dataset.id,k=el.dataset.k;
+        st.att[dt]=st.att[dt]||{};
+        const rec=Object.assign({s:"",in:"",out:"",late:0,ot:0,adj:0},st.att[dt][id]);
+        rec[k]=el.type==="number"?(+el.value||0):el.value;
+        if((k==="in"||k==="out")&&el.value&&!rec.s)rec.s="p";
+        const emp=st.emps.find(x=>x.id===id);
+        if(emp&&(k==="in"||k==="out")){
+          const c=calcMin(emp,rec.in,rec.out);
+          if(rec.in)rec.late=c.late;
+          if(rec.out)rec.ot=c.ot;
+        }
+        st.att[dt][id]=rec;
+        save();draw();
+      });
+    }
+
+    if(cur==="qr"){
+      const bGetLoc=d.getElementById("bGetLoc");
+      if(bGetLoc)bGetLoc.onclick=()=>{
+        if(!navigator.geolocation)return alert("المتصفح لا يدعم اللوكيشن");
+        navigator.geolocation.getCurrentPosition(pos=>{
+          ex.geo.lat=pos.coords.latitude.toFixed(6);
+          ex.geo.lng=pos.coords.longitude.toFixed(6);
+          save();draw();
+        },err=>alert("تعذر تحديد الموقع: "+err.message),{enableHighAccuracy:true});
+      };
+      const bSaveGeo=d.getElementById("bSaveGeo");
+      if(bSaveGeo)bSaveGeo.onclick=()=>{
+        ex.geo.lat=d.getElementById("gLat").value.trim();
+        ex.geo.lng=d.getElementById("gLng").value.trim();
+        ex.geo.radius=+d.getElementById("gRad").value||150;
+        save();qrStatus="تم حفظ نطاق اللوكيشن";draw();
+      };
+      const pickScanCode=()=>{
+        const cInp=d.getElementById("qrCodeInp"),sInp=d.getElementById("qrEmpSel");
+        return (cInp&&cInp.value.trim())||(sInp&&sInp.value)||"";
+      };
+      const bQrIn=d.getElementById("bQrIn");if(bQrIn)bQrIn.onclick=()=>punchByScan(pickScanCode(),"in");
+      const bQrOut=d.getElementById("bQrOut");if(bQrOut)bQrOut.onclick=()=>punchByScan(pickScanCode(),"out");
+      const bCamToggle=d.getElementById("bCamToggle");
+      if(bCamToggle)bCamToggle.onclick=async()=>{
+        if(camStream){stopCam();draw();return;}
+        if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return alert("المتصفح لا يدعم الكاميرا");
+        try{
+          camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+          draw();
+          const vid=d.getElementById("qrVid");
+          if(vid){vid.srcObject=camStream;await vid.play();}
+          if("BarcodeDetector" in window&&vid){
+            const det=new BarcodeDetector({formats:["qr_code"]});
+            camTimer=setInterval(async()=>{
+              try{
+                const codes=await det.detect(vid);
+                if(codes&&codes[0]&&codes[0].rawValue){
+                  stopCam();
+                  punchByScan(codes[0].rawValue,"in");
+                }
+              }catch(_){}
+            },600);
+          }else{
+            qrStatus="الكاميرا مفتوحة — لو المتصفح لا يدعم قراءة QR تلقائياً اكتب الكود أو اختر الموظف";
+          }
+        }catch(err){alert("تعذر فتح الكاميرا: "+err.message);}
+      };
+    }
+
+    if(cur==="lv"){
+      const bAddLv=d.getElementById("bAddLv");
+      if(bAddLv)bAddLv.onclick=()=>{
+        const empId=d.getElementById("lvE").value,type=d.getElementById("lvT").value,from=d.getElementById("lvF").value,to=d.getElementById("lvTo").value;
+        if(!empId||!from||!to||to<from)return alert("تحقق من التواريخ");
+        const id="lv_"+Date.now(),ds=[];
+        let c=new Date(from+"T00:00:00"),en=new Date(to+"T00:00:00");
+        while(c<=en){
+          ds.push(`${c.getFullYear()}-${pad2(c.getMonth()+1)}-${pad2(c.getDate())}`);
+          c.setDate(c.getDate()+1);
+        }
+        st.leaves.unshift({id,empId,type,from,to,days:ds.length,dates:ds});
+        ds.forEach(k=>{
+          st.att[k]=st.att[k]||{};
+          st.att[k][empId]={s:"l",leaveType:type,leaveId:id,in:"",out:"",late:0,ot:0,adj:0};
+        });
+        save();draw();
+      };
+      root.querySelectorAll("[data-dlv]").forEach(b=>b.onclick=()=>{
+        const lv=st.leaves.find(x=>x.id===b.dataset.dlv);
+        if(lv)(lv.dates||[]).forEach(k=>{
+          if(st.att[k]&&st.att[k][lv.empId]&&st.att[k][lv.empId].leaveId===lv.id)delete st.att[k][lv.empId];
+        });
+        st.leaves=st.leaves.filter(x=>x.id!==b.dataset.dlv);
+        save();draw();
+      });
+    }
+
+    if(cur==="adv"){
+      const bAddAdv=d.getElementById("bAddAdv");
+      if(bAddAdv)bAddAdv.onclick=()=>{
+        const empId=d.getElementById("advE").value,month=d.getElementById("advM").value||m,amount=+d.getElementById("advAmt").value||0,note=d.getElementById("advNote").value.trim();
+        if(!empId||amount<=0)return alert("أدخل قيمة سلفة صحيحة");
+        st.advs.unshift({id:"adv_"+Date.now(),empId,month,amount,note});
+        save();draw();
+      };
+      root.querySelectorAll("[data-dadv]").forEach(b=>b.onclick=()=>{
+        st.advs=st.advs.filter(x=>x.id!==b.dataset.dadv);
+        save();draw();
+      });
+    }
+
+    if(cur==="emp"){
+      const bAddE=d.getElementById("bAddE");
+      if(bAddE)bAddE.onclick=()=>{
+        const name=d.getElementById("nName").value.trim();
+        if(!name)return;
+        st.emps.push({
+          id:"e_"+Date.now(),
+          name,
+          job:d.getElementById("nJob").value||"poc",
+          salary:+d.getElementById("nSal").value||0,
+          in:d.getElementById("nIn").value||"09:00",
+          out:d.getElementById("nOut").value||"17:00"
+        });
+        save();draw();
+      };
+      root.querySelectorAll("[data-eid]").forEach(el=>el.onchange=()=>{
+        const emp=st.emps.find(x=>x.id===el.dataset.eid);
+        if(!emp)return;
+        emp[el.dataset.ek]=el.type==="number"?(+el.value||0):el.value;
+        save();draw();
+      });
+      root.querySelectorAll("[data-dele]").forEach(b=>b.onclick=()=>{
+        st.emps=st.emps.filter(x=>x.id!==b.dataset.dele);
+        save();draw();
+      });
+    }
+
+    if(cur==="set"){
+      const bSvS=d.getElementById("bSvS");
+      if(bSvS)bSvS.onclick=()=>{
+        st.set.days=+d.getElementById("sDays").value||26;
+        st.set.hours=+d.getElementById("sHrs").value||8;
+        st.set.grace=+d.getElementById("sGr").value||0;
+        ex.url=d.getElementById("sUrl").value.trim()||U;
+        save();draw();alert("تم حفظ الإعدادات");
+      };
+      const bSync=d.getElementById("bSync");
+      if(bSync)bSync.onclick=()=>syncSheet(false);
+    }
+  };
+
+  draw();
+  syncSheet(true);
 })();
 </script>
 </body>
