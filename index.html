@@ -3,154 +3,187 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MinutePulse HR — متابعة التقفيل</title>
+  <title>MinutePulse HR</title>
   <style>
     *{box-sizing:border-box}
-    html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;background:#050a14}
-    table{width:100%;table-layout:fixed;border-collapse:collapse}
-    th,td{word-break:break-word;overflow-wrap:anywhere}
-    input,select,button{max-width:100%}
+    body{margin:0;padding:12px;font-family:Tahoma,sans-serif;background:#071124;color:#f8fafc;overflow-x:hidden}
+    .bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;background:#0e1d38;padding:10px;border-radius:12px;margin-bottom:12px}
+    .tabs{display:flex;flex-wrap:wrap;gap:6px}
+    button,input,select{padding:6px 10px;border-radius:8px;border:1px solid #334155;background:#081224;color:#fff;font-family:inherit}
+    button{cursor:pointer;font-weight:700}
+    .on{background:#38bdf8;color:#051020;border-color:#38bdf8}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+    .card{background:#0f1f3d;border:1px solid #243b66;border-radius:12px;padding:12px}
+    table{width:100%;border-collapse:collapse;background:#0f1f3d;border-radius:12px;overflow:hidden}
+    th,td{padding:8px;border-bottom:1px solid #1e293b;text-align:center;font-size:12px}
+    th{background:#16294d}
   </style>
 </head>
 <body>
+<div id="app"></div>
 <script>
 (()=>{
-const d=document,K1="hr_sys_v1",K2="hr_qr_ext",KL="mp_logo_b64",U="https://script.google.com/macros/s/AKfycbxcBHTHUy8-6elfBwFbeuDQ8NOKS8y4MLMo5v2hMZ2qxolhN3_8cRXCugR3H8cD47Q/exec";
-let st=JSON.parse(localStorage.getItem(K1)||"{}");
-st.emps=Array.isArray(st.emps)?st.emps:[];
-st.att=st.att&&typeof st.att==="object"?st.att:{};
-st.leaves=Array.isArray(st.leaves)?st.leaves:[];
-st.advs=Array.isArray(st.advs)?st.advs:[];
-st.set=Object.assign({days:26,hours:8,grace:15,ot:1,lateMult:1},st.set||{});
-let ex=Object.assign({geo:{lat:"",lng:"",radius:150},logs:[],url:U,lastSync:""},JSON.parse(localStorage.getItem(K2)||"{}"));
-ex.geo=Object.assign({lat:"",lng:"",radius:150},ex.geo||{});
-ex.logs=Array.isArray(ex.logs)?ex.logs:[];
-const save=()=>{localStorage.setItem(K1,JSON.stringify(st));localStorage.setItem(K2,JSON.stringify(ex));};
-const td=()=>{const n=new Date();return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`;};
-const nowHM=()=>{const n=new Date();return `${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`;};
-const pad2=n=>String(n).padStart(2,"0");
-const t2m=v=>{if(!v||!v.includes(":"))return null;const[h,m]=v.split(":").map(Number);return Number.isNaN(h)||Number.isNaN(m)?null:h*60+m;};
-const calcMin=(e,inV,outV)=>{
-  let late=0,ot=0;
-  const sIn=t2m(e.in||"09:00"),sOut=t2m(e.out||"17:00"),aIn=t2m(inV),aOut=t2m(outV),g=+st.set.grace||0;
-  if(sIn!==null&&aIn!==null){let df=aIn-sIn;if(df<-720)df+=1440;if(df>g)late=df;}
-  if(sOut!==null&&aOut!==null){let nS=sOut,nA=aOut;if(sIn!==null&&sOut<sIn)nS+=1440;if(sIn!==null&&aOut<sIn)nA+=1440;if(nA-nS>0)ot=nA-nS;}
-  return{late,ot};
-};
-const distMeters=(lat1,lon1,lat2,lon2)=>{
-  const R=6371000,toRad=x=>x*Math.PI/180;
-  const dLat=toRad(lat2-lat1),dLon=toRad(lon2-lon1);
-  const a=Math.sin(dLat/2)**2+Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
-  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-};
-const advForMonth=(empId,m)=>st.advs.filter(x=>x.empId===empId&&(x.month||td().slice(0,7))===m).reduce((s,x)=>s+(+x.amount||0),0);
-const payOne=(e,m)=>{
-  const days=Math.max(1,+st.set.days||26),hrs=Math.max(1,+st.set.hours||8),base=+e.salary||0,dayR=base/days,minR=dayR/(hrs*60);
-  let p=0,lvD=0,unp=0,a=0,lm=0,om=0,manAdj=0;
-  Object.keys(st.att).forEach(dt=>{
+const KEY="mp_clean_v1";
+const DEF_URL="https://script.google.com/macros/s/AKfycbxcBHTHUy8-6elfBwFbeuDQ8NOKS8y4MLMo5v2hMZ2qxolhN3_8cRXCugR3H8cD47Q/exec";
+const todayStr=()=>{const d=new Date();return d.toISOString().slice(0,10);};
+const db=Object.assign({emps:[],att:{},advs:[],url:DEF_URL},JSON.parse(localStorage.getItem(KEY)||"{}"));
+let tab="cards",month=todayStr().slice(0,7),day=todayStr();
+
+const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
+const calc=(emp,m)=>{
+  let p=0,a=0,late=0,ot=0,adv=0;
+  Object.keys(db.att||{}).forEach(dt=>{
     if(!dt.startsWith(m+"-"))return;
-    const r=(st.att[dt]||{})[e.id];if(!r)return;
-    if(r.s==="p")p++;else if(r.s==="l"){lvD++;if(r.leaveType==="unpaid")unp++;}else if(r.s==="a")a++;
-    lm+=(+r.late||0);om+=(+r.ot||0);manAdj+=(+r.adj||0);
+    const r=(db.att[dt]||{})[emp.id];
+    if(!r)return;
+    if(r.s==="p")p++;
+    if(r.s==="a")a++;
+    late+=(+r.late||0);
+    ot+=(+r.ot||0);
   });
-  const adv=advForMonth(e.id,m);
-  const abD=(a+unp)*dayR,lD=lm*minR*(+st.set.lateMult||1),oP=om*minR*(+st.set.ot||1);
-  return{base,p,lvD,a,lm,om,abD,lD,oP,adv,manAdj,net:base+oP+manAdj-abD-lD-adv};
-};
-const smartTag=(e,r)=>{
-  if(r.a>=3)return{t:"غياب متابعة",c:"#fb7185",bg:"rgba(244,63,94,.08)",alert:1};
-  if(r.adv>0&&r.base>0&&r.adv>=r.base*0.4)return{t:"سلفة مرتفعة",c:"#fbbf24",bg:"rgba(251,191,36,.08)",alert:1};
-  if(r.lm>=120)return{t:"تأخير مرتفع",c:"#fbbf24",bg:"rgba(251,191,36,.07)",alert:1};
-  if(r.om>=180)return{t:"إضافي عالي",c:"#34d399",bg:"rgba(52,211,153,.07)",alert:0};
-  return{t:"منتظم",c:"#38bdf8",bg:"transparent",alert:0};
-};
-const missingPastDays=(m)=>{
-  const t=td();if(!t.startsWith(m+"-"))return[];
-  const dayNum=Number(t.slice(8,10)),res=[];
-  for(let i=1;i<dayNum;i++){
-    const k=`${m}-${pad2(i)}`,dm=st.att[k]||{};
-    if(!st.emps.some(e=>dm[e.id]&&dm[e.id].s))res.push(k);
-  }
-  return res;
-};
-const daysLeftInMonth=(m)=>{
-  const[yr,mo]=m.split("-").map(Number),daysInM=new Date(yr,mo,0).getDate(),t=td();
-  if(!t.startsWith(m+"-"))return daysInM;
-  return Math.max(0,daysInM-Number(t.slice(8,10)));
-};
-const buildEmpReport=(e,m)=>{
-  const r=payOne(e,m),tg=smartTag(e,r);
-  return `تقفيل ${e.name} (${m}) [${tg.t}]\n• الأساسي: ${r.base}\n• حضور: ${r.p} | إجازة: ${r.lvD} | غياب: ${r.a}\n• تأخير: ${r.lm} د | إضافي: ${r.om} د\n• السلف: ${r.adv.toFixed(2)}\n• الصافي: ${r.net.toFixed(2)}`;
-};
-const copyTxt=async(txt)=>{
-  try{await navigator.clipboard.writeText(txt);alert("تم نسخ التقرير في الحافظة");}
-  catch(_){prompt("انسخ التقرير:",txt);}
+  (db.advs||[]).forEach(x=>{if(x.empId===emp.id&&(x.month||month)===m)adv+=(+x.amt||0);});
+  const base=+emp.sal||0,dayR=base/26,minR=dayR/(8*60);
+  const net=base+(ot*minR)-(a*dayR)-(late*minR)-adv;
+  return{p,a,late,ot,adv,net};
 };
 
-let root=d.getElementById("cleanRoot");if(!root){root=d.createElement("div");root.id="cleanRoot";d.body.prepend(root);}
-root.style.cssText="display:block;width:100%;max-width:100%;min-height:100vh;color:#f8fafc;font-family:'Segoe UI',Tahoma,sans-serif;padding:12px;background:radial-gradient(ellipse 75% 50% at 50% 0%,rgba(14,165,233,.36),transparent 62%),radial-gradient(ellipse 65% 48% at 20% 96%,rgba(245,158,11,.26),transparent 60%),linear-gradient(180deg,#071326 0%,#050a14 52%,#090d16 100%)";
+const render=()=>{
+  let totNet=0,totAdv=0;
+  db.emps.forEach(e=>{const c=calc(e,month);totNet+=c.net;totAdv+=c.adv;});
 
-const fLogo=d.createElement("input");fLogo.type="file";fLogo.accept="image/*";fLogo.style.display="none";d.body.appendChild(fLogo);
-fLogo.onchange=()=>{const f=fLogo.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{localStorage.setItem(KL,r.result);draw();};r.readAsDataURL(f);};
+  document.getElementById("app").innerHTML=`
+    <div class="bar">
+      <div><b>MinutePulse HR</b> (${db.emps.length} موظف) | الشهر: <b>${month}</b> | سلف: <b>${totAdv.toFixed(0)}</b> | صافي: <b>${totNet.toFixed(0)}</b></div>
+      <div class="tabs">
+        <button class="${tab==="cards"?"on":""}" data-tab="cards">البطاقات</button>
+        <button class="${tab==="att"?"on":""}" data-tab="att">الحضور</button>
+        <button class="${tab==="adv"?"on":""}" data-tab="adv">السلف</button>
+        <button class="${tab==="emp"?"on":""}" data-tab="emp">الموظفين</button>
+        <button class="${tab==="set"?"on":""}" data-tab="set">الإعدادات</button>
+      </div>
+    </div>
 
-let cur="cards",syncMsg="",qrStatus="",camStream=null,camTimer=null;
-d._curM=d._curM||td().slice(0,7);
-d._attDt=d._attDt||td();
-d._calEmp=d._calEmp||(st.emps[0]?.id||"");
-d._srchQ=d._srchQ||"";
-d._onlyAlert=!!d._onlyAlert;
+    ${tab==="cards"?`
+      <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <input type="month" id="mPick" value="${month}">
+      </div>
+      <div class="grid">
+        ${db.emps.map(e=>{
+          const c=calc(e,month);
+          return `<div class="card">
+            <div style="font-weight:700;font-size:15px;color:#38bdf8">${e.name}</div>
+            <div style="font-size:12px;color:#94a3b8;margin-bottom:8px">${e.job||"موظف"} • أساسي: ${+e.sal||0}</div>
+            <div style="font-size:12px">حضور: <b>${c.p}</b> | غياب: <b>${c.a}</b> | تأخير: <b>${c.late}د</b> | إضافي: <b>${c.ot}د</b></div>
+            <div style="margin-top:8px;font-size:13px;color:#fbbf24">سلف: <b>${c.adv.toFixed(0)}</b> | صافي: <b>${c.net.toFixed(0)}</b></div>
+          </div>`;
+        }).join("")||`<div class="card">أضف موظفين من تبويب "الموظفين" أولاً.</div>`}
+      </div>`:""}
 
-const stopCam=()=>{
-  if(camTimer){clearInterval(camTimer);camTimer=null;}
-  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}
+    ${tab==="att"?`
+      <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="date" id="dPick" value="${day}">
+        <button id="allPresent" style="background:#10b981;color:#04120c">تحضير الكل</button>
+      </div>
+      <table>
+        <thead><tr><th>الاسم</th><th>الحالة</th><th>تأخير (د)</th><th>إضافي (د)</th></tr></thead>
+        <tbody>
+          ${db.emps.map(e=>{
+            const r=((db.att||{})[day]||{})[e.id]||{s:"",late:0,ot:0};
+            return `<tr>
+              <td><b>${e.name}</b></td>
+              <td><select data-eid="${e.id}" data-f="s"><option value="">-</option><option value="p" ${r.s==="p"?"selected":""}>حضور</option><option value="a" ${r.s==="a"?"selected":""}>غياب</option></select></td>
+              <td><input type="number" data-eid="${e.id}" data-f="late" value="${+r.late||0}" style="width:75px"></td>
+              <td><input type="number" data-eid="${e.id}" data-f="ot" value="${+r.ot||0}" style="width:75px"></td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>`:""}
+
+    ${tab==="adv"?`
+      <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <select id="advEmp">${db.emps.map(e=>`<option value="${e.id}">${e.name}</option>`).join("")}</select>
+        <input type="number" id="advAmt" placeholder="مبلغ السلفة">
+        <button id="addAdv" style="background:#10b981;color:#04120c">إضافة سلفة</button>
+      </div>
+      <table>
+        <thead><tr><th>الموظف</th><th>الشهر</th><th>المبلغ</th><th>حذف</th></tr></thead>
+        <tbody>
+          ${db.advs.map(x=>{
+            const emp=db.emps.find(e=>e.id===x.empId);
+            return `<tr><td>${emp?emp.name:x.empId}</td><td>${x.month||month}</td><td>${+x.amt||0}</td><td><button data-deladv="${x.id}" style="background:#ef4444">حذف</button></td></tr>`;
+          }).join("")}
+        </tbody>
+      </table>`:""}
+
+    ${tab==="emp"?`
+      <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <input id="eName" placeholder="اسم الموظف">
+        <input id="eJob" placeholder="الوظيفة">
+        <input type="number" id="eSal" placeholder="الراتب الأساسي" value="9000">
+        <button id="addEmp" style="background:#10b981;color:#04120c">إضافة</button>
+      </div>
+      <table>
+        <thead><tr><th>الاسم</th><th>الوظيفة</th><th>الراتب</th><th>حذف</th></tr></thead>
+        <tbody>
+          ${db.emps.map(e=>`<tr><td>${e.name}</td><td>${e.job||"-"}</td><td>${+e.sal||0}</td><td><button data-delemp="${e.id}" style="background:#ef4444">حذف</button></td></tr>`).join("")}
+        </tbody>
+      </table>`:""}
+
+    ${tab==="set"?`
+      <div class="card" style="max-width:520px">
+        <div style="margin-bottom:8px">رابط Google Sheets Web App:</div>
+        <input id="sheetUrl" value="${db.url||""}" style="width:100%;margin-bottom:10px">
+        <button id="saveSet" style="background:#10b981;color:#04120c">حفظ</button>
+        <button id="syncNow" style="background:#38bdf8;color:#051020">مزامنة الآن</button>
+        <div id="syncSt" style="margin-top:8px;font-size:12px;color:#38bdf8"></div>
+      </div>`:""}
+  `;
+
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();});
+  if(document.getElementById("mPick"))document.getElementById("mPick").onchange=e=>{month=e.target.value;render();};
+  if(document.getElementById("dPick"))document.getElementById("dPick").onchange=e=>{day=e.target.value;render();};
+  if(document.getElementById("allPresent"))document.getElementById("allPresent").onclick=()=>{
+    db.att[day]=db.att[day]||{};
+    db.emps.forEach(e=>{db.att[day][e.id]=Object.assign({s:"p",late:0,ot:0},db.att[day][e.id],{s:"p"});});
+    save();render();
+  };
+  document.querySelectorAll("[data-eid]").forEach(el=>el.onchange=()=>{
+    const id=el.dataset.eid,f=el.dataset.f;
+    db.att[day]=db.att[day]||{};
+    db.att[day][id]=Object.assign({s:"",late:0,ot:0},db.att[day][id]);
+    db.att[day][id][f]=f==="s"?el.value:(+el.value||0);
+    save();render();
+  });
+  if(document.getElementById("addEmp"))document.getElementById("addEmp").onclick=()=>{
+    const name=document.getElementById("eName").value.trim();
+    if(!name)return;
+    db.emps.push({id:"u_"+Date.now(),name,job:document.getElementById("eJob").value.trim(),sal:+document.getElementById("eSal").value||0});
+    save();render();
+  };
+  document.querySelectorAll("[data-delemp]").forEach(b=>b.onclick=()=>{db.emps=db.emps.filter(e=>e.id!==b.dataset.delemp);save();render();});
+  if(document.getElementById("addAdv"))document.getElementById("addAdv").onclick=()=>{
+    const empId=document.getElementById("advEmp").value,amt=+document.getElementById("advAmt").value||0;
+    if(!empId||amt<=0)return;
+    db.advs.unshift({id:"a_"+Date.now(),empId,month,amt});
+    save();render();
+  };
+  document.querySelectorAll("[data-deladv]").forEach(b=>b.onclick=()=>{db.advs=db.advs.filter(x=>x.id!==b.dataset.deladv);save();render();});
+  if(document.getElementById("saveSet"))document.getElementById("saveSet").onclick=()=>{
+    db.url=document.getElementById("sheetUrl").value.trim();save();
+    document.getElementById("syncSt").textContent="تم الحفظ";
+  };
+  if(document.getElementById("syncNow"))document.getElementById("syncNow").onclick=async()=>{
+    const stEl=document.getElementById("syncSt");
+    stEl.textContent="جاري الإرسال...";
+    try{
+      await fetch(db.url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:"sync",payload:db})});
+      stEl.textContent="تم إرسال البيانات للشيت";
+    }catch(e){stEl.textContent="حصل خطأ: "+e.message;}
+  };
 };
 
-const tabs=[["cards","البطاقات الذكية"],["cal","الكالندر"],["att","الحضور اليومي"],["qr","QR واللوكيشن"],["adv","السلف"],["lv","الإجازات"],["emp","الموظفين"],["set","الإعدادات"]];
-const logoHtml=()=>{const s=localStorage.getItem(KL);return s?`<img src="${s}" alt="Logo" style="width:44px;height:44px;object-fit:cover;border-radius:12px;border:1.5px solid rgba(251,191,36,.7)">`:`<div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#0ea5e9,#6366f1);display:grid;place-items:center;font-weight:900">MP</div>`;};
-
-const exportCsv=(m)=>{
-  const rows=[["الاسم","الحالة الذكية","الوظيفة","الأساسي","حضور","إجازة","غياب","تأخير(د)","إضافي(د)","خصم غياب","خصم تأخير","أجر إضافي","السلف","الصافي"]];
-  st.emps.forEach(e=>{const r=payOne(e,m),tg=smartTag(e,r);rows.push([e.name,tg.t,e.job||"",r.base,r.p,r.lvD,r.a,r.lm,r.om,r.abD.toFixed(2),r.lD.toFixed(2),r.oP.toFixed(2),r.adv.toFixed(2),r.net.toFixed(2)]);});
-  const csv="\uFEFF"+rows.map(x=>x.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
-  const a=d.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));a.download=`payroll_${m}.csv`;a.click();
-};
-
-const syncSheet=async(silent=false)=>{
-  const url=(ex.url||U).trim();if(!url){if(!silent)alert("ضع رابط Web App أولاً");return;}
-  if(!silent){syncMsg="جاري المزامنة...";draw();}
-  try{
-    const res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"sync",payload:{emps:st.emps,att:st.att,leaves:st.leaves,advs:st.advs,set:st.set}})});
-    const txt=await res.text();let data=null;try{data=JSON.parse(txt);}catch(_){}
-    if(data&&data.ok&&data.data){
-      if(Array.isArray(data.data.emps)&&data.data.emps.length)st.emps=data.data.emps;
-      if(data.data.att&&typeof data.data.att==="object")st.att=Object.assign({},data.data.att,st.att);
-      if(Array.isArray(data.data.leaves)&&data.data.leaves.length)st.leaves=data.data.leaves;
-      if(Array.isArray(data.data.advs)&&data.data.advs.length)st.advs=data.data.advs;
-      if(!d._calEmp&&st.emps[0])d._calEmp=st.emps[0].id;
-    }
-    ex.lastSync=new Date().toLocaleString("ar-EG");save();syncMsg=`تمت المزامنة (${ex.lastSync})`;
-  }catch(err){if(!silent)syncMsg="تعذر الاتصال بالشيت: "+err.message;}
-  draw();
-};
-
-const punchByScan=(rawCode,mode="in")=>{
-  const clean=(rawCode||"").trim();
-  const emp=st.emps.find(e=>String(e.id)===clean||(e.name||"").trim().toLowerCase()===clean.toLowerCase());
-  if(!emp){qrStatus="لم يتم العثور على موظف مطابق لـ: "+clean;draw();return;}
-  const checkGeo=()=>{
-    const finish=(geoNote)=>{
-      const t=td(),hm=nowHM();
-      st.att[t]=st.att[t]||{};
-      const rec=Object.assign({s:"p",in:"",out:"",late:0,ot:0,adj:0},st.att[t][emp.id]);
-      rec.s="p";
-      if(mode==="out")rec.out=hm;else if(!rec.in)rec.in=hm;else rec.out=hm;
-      const c=calcMin(emp,rec.in,rec.out);
-      if(rec.in)rec.late=c.late;if(rec.out)rec.ot=c.ot;
-      st.att[t][emp.id]=rec;
-      ex.logs.unshift({id:"l_"+Date.now(),time:new Date().toLocaleTimeString("ar-EG"),emp:emp.name,mode,hm,geo:geoNote});
-      ex.logs=ex.logs.slice(0,25);
-      save();
-      qrStatus=`تم تسجيل (${mode==="out"?"خروج":"دخول"}) ${emp.name} الساعة ${hm} — ${geoNote}`;
-      draw();
-    };
-    const gLat=parseFloat(ex.geo.lat),gLng=parseFloat(ex.geo.lng),rad=+(ex.geo.radius||150
+render();
+})();
+</script>
+</body>
+</html>
