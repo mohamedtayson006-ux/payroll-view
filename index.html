@@ -55,7 +55,6 @@
             box-shadow: 0 0 25px rgba(59, 130, 246, 0.8);
         }
 
-        /* Toast Notification Style */
         #toast {
             visibility: hidden;
             min-width: 250px;
@@ -87,7 +86,7 @@
     <div id="toast">تم تنفيذ العملية بنجاح ⚡</div>
 
     <!-- الشريط العلوي -->
-    <header class="w-full bg-gray-900/80 backdrop-blur-md border-b border-gray-800 px-6 py-4 flex flex-wrap justify-between items-center sticky top-0 z-50">
+    <header class="w-full bg-gray-900/85 backdrop-blur-md border-b border-gray-800 px-6 py-4 flex flex-wrap justify-between items-center sticky top-0 z-50">
         <div class="flex items-center gap-4">
             <div class="flex items-center gap-2">
                 <span class="text-2xl">⚡</span>
@@ -102,7 +101,7 @@
             <button class="bg-cyan-500 text-gray-950 px-4 py-2 rounded-xl shadow-lg shadow-cyan-500/20 cursor-pointer">البطاقات الذكية</button>
             <button onclick="showToast('الانتقال لمتابعة المشرفين')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">متابعة المشرفين</button>
             <button onclick="showToast('الانتقال للحضور اليومي')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الحضور اليومي</button>
-            <button onclick="showToast('فتح الكالندر العام')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الكاレンダー</button>
+            <button onclick="showToast('فتح الكالندر العام')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الكالندر</button>
             <button onclick="showToast('فتح قسم السلف')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">السلف</button>
             <button onclick="showToast('فتح الإجازات')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الإجازات</button>
             <button onclick="showToast('فتح إدارة الموظفين')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الموظفين</button>
@@ -116,9 +115,9 @@
             <div><span class="text-gray-400">الفترة:</span> <span class="font-bold text-cyan-300">01-12-2026 ← 31-12-2026</span></div>
             <div><span class="text-gray-400">اليوم:</span> <span class="font-bold text-white">11-12-2026</span></div>
             <div><span class="text-gray-400">متبقي:</span> <span class="font-bold text-yellow-400">20 يوم</span></div>
-            <div><span class="text-gray-400">مستحق الأيام:</span> <span id="total-earned" class="font-bold text-green-400">20384.62</span></div>
-            <div><span class="text-gray-400">السلف:</span> <span id="total-loans" class="font-bold text-red-400">0.00</span></div>
-            <div><span class="text-gray-400">الصافي:</span> <span id="total-net" class="font-bold text-cyan-400 text-base">20485.58</span></div>
+            <div><span class="text-gray-400">مستحق الأيام:</span> <span class="font-bold text-green-400">20384.62</span></div>
+            <div><span class="text-gray-400">السلف:</span> <span class="font-bold text-red-400">0.00</span></div>
+            <div><span class="text-gray-400">الصافي:</span> <span class="font-bold text-cyan-400 text-base">20485.58</span></div>
         </div>
         
         <div class="flex items-center gap-3">
@@ -288,7 +287,6 @@
     </main>
 
     <script>
-        // دالة التنبيهات التفاعلية (Toast)
         function showToast(message) {
             const toast = document.getElementById("toast");
             toast.innerText = message;
@@ -296,7 +294,6 @@
             setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
         }
 
-        // تفاعل زر إضافة السلفة وتحديث الحسابات لحظياً
         function addLoan(button, originalNet) {
             const card = button.closest('.glass-card');
             const input = card.querySelector('.loan-input');
@@ -309,19 +306,14 @@
                 return;
             }
 
-            // تحديث عرض السلفة للـ موظف
             loanDisplay.innerText = loanAmount.toFixed(2);
-            
-            // خصم السلفة من الصافي لحظياً
             const newNet = originalNet - loanAmount;
             netDisplay.innerText = newNet.toFixed(2);
 
-            // تفريغ الحقل وإظهار رسالة نجاح
             input.value = '';
             showToast(`⚡ تمت إضافة سلفة بقيمة ${loanAmount} بنجاح!`);
         }
 
-        // تصفية البحث الفوري عن الموظفين
         function filterEmployees() {
             const query = document.getElementById('searchInput').value.toLowerCase();
             const cards = document.querySelectorAll('.employee-card');
