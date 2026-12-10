@@ -171,7 +171,7 @@
   const buildEmpReport=(e,m)=>{
     const b=monthBounds(m);
     const r=payOne(e,m),tg=smartTag(e,r);
-    return `تقفيل ${e.name} (${b.start} إلى ${b.end}) [${tg.t}]\n• أجر اليوم: ${r.dayR.toFixed(2)} (مرجعي: ${r.base})\n• أيام الحضور: ${r.p} | إجازة: ${r.lvD} | غياب: ${r.a}\n• مستحق الأيام: ${r.earnedDays.toFixed(2)}\n• تأخير: ${r.lm} د (-${r.lD.toFixed(2)}) | إضافي: ${r.om} د (+${r.oP.toFixed(2)})\n• السلف: ${r.adv.toFixed(2)}\n• الصافي: ${r.net.toFixed(2)}`;
+    return `تقفيل ${e.name} (${b.start} إلى ${b.end}) [${tg.t}]\n• أجر اليوم: ${r.dayR.toFixed(2)} (مرجعي: ${r.base})\n• أيام الحضور: ${r.p} | إجازة: ${r.lvD} | غياب: ${r.a} | أيام محتسبة: ${r.workedDays}\n• مستحق الأيام: ${r.earnedDays.toFixed(2)}\n• تأخير: ${r.lm} د (-${r.lD.toFixed(2)}) | إضافي: ${r.om} د (+${r.oP.toFixed(2)})\n• السلف: ${r.adv.toFixed(2)}\n• الصافي: ${r.net.toFixed(2)}`;
   };
 
   const copyTxt=async(txt)=>{
@@ -222,10 +222,26 @@
   };
 
   const exportCsv=(m)=>{
-    const rows=[["الاسم","الحالة الذكية","الوظيفة","أجر اليوم","حضور","إجازة","غياب","مستحق الأيام","تأخير(د)","إضافي(د)","خصم تأخير","أجر إضافي","السلف","الصافي"]];
+    const rows=[["الاسم","الحالة الذكية","الوظيفة","أجر اليوم","حضور","إجازة","غياب","أيام محتسبة","مستحق الأيام","تأخير(د)","إضافي(د)","خصم تأخير","أجر إضافي","السلف","الصافي"]];
     st.emps.forEach(e=>{
       const r=payOne(e,m),tg=smartTag(e,r);
-      rows.push([e.name,tg.t,e.job||"",r.dayR.toFixed(2),r.p,r.lvD,r.a,r.earnedDays.toFixed(2),r.lm,r.om,r.lD.toFixed(2),r.oP.toFixed(2),r.adv.toFixed(2),r.net.toFixed(2)]);
+      rows.push([
+        e.name,
+        tg.t,
+        e.job||"",
+        r.dayR.toFixed(2),
+        r.p,
+        r.lvD,
+        r.a,
+        r.workedDays,
+        r.earnedDays.toFixed(2),
+        r.lm,
+        r.om,
+        r.lD>0?(-r.lD).toFixed(2):"0.00",
+        r.oP.toFixed(2),
+        r.adv.toFixed(2),
+        r.net.toFixed(2)
+      ]);
     });
     const csv="\uFEFF"+rows.map(x=>x.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
     const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
@@ -419,7 +435,7 @@
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px">
                 <span>يومي: <b>${r.dayR.toFixed(0)}</b></span>
-                <span>أيام: <b style="color:#38bdf8">${r.earnedDays.toFixed(0)}</b></span>
+                <span>أيام (${r.workedDays}): <b style="color:#38bdf8">${r.earnedDays.toFixed(0)}</b></span>
                 <span>صافي: <b style="color:#fbbf24;font-size:13.5px">${r.net.toFixed(2)}</b></span>
               </div>
               <div style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between">
