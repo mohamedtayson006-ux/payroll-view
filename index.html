@@ -33,17 +33,17 @@
         }
 
         .glass-card {
-            background: rgba(17, 24, 39, 0.75);
+            background: rgba(17, 24, 39, 0.85);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(59, 130, 246, 0.2);
+            border: 1px solid rgba(59, 130, 246, 0.25);
             box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
             transition: all 0.3s ease;
         }
 
         .glass-card:hover {
-            border-color: rgba(59, 130, 246, 0.5);
-            box-shadow: 0 10px 40px -10px rgba(59, 130, 246, 0.3);
+            border-color: rgba(59, 130, 246, 0.6);
+            box-shadow: 0 10px 40px -10px rgba(59, 130, 246, 0.4);
             transform: translateY(-2px);
         }
 
@@ -55,28 +55,31 @@
             box-shadow: 0 0 25px rgba(59, 130, 246, 0.8);
         }
 
+        /* Toast Notification */
         #toast {
             visibility: hidden;
-            min-width: 250px;
+            min-width: 280px;
             background-color: #0e7490;
             color: #fff;
             text-align: center;
             border-radius: 12px;
-            padding: 12px;
+            padding: 14px;
             position: fixed;
-            z-index: 1000;
+            z-index: 9999;
             left: 50%;
-            bottom: 30px;
+            bottom: 40px;
             transform: translateX(-50%);
-            box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
             font-weight: bold;
+            font-size: 14px;
+            border: 1px solid rgba(255,255,255,0.2);
         }
         #toast.show {
             visibility: visible;
-            animation: fadein 0.5s, fadeout 0.5s 2.5s;
+            animation: fadein 0.3s, fadeout 0.3s 2.7s;
         }
-        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
-        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+        @keyframes fadein { from {bottom: 10px; opacity: 0;} to {bottom: 40px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 40px; opacity: 1;} to {bottom: 10px; opacity: 0;} }
     </style>
 </head>
 <body class="min-h-screen">
@@ -86,7 +89,7 @@
     <div id="toast">تم تنفيذ العملية بنجاح ⚡</div>
 
     <!-- الشريط العلوي -->
-    <header class="w-full bg-gray-900/85 backdrop-blur-md border-b border-gray-800 px-6 py-4 flex flex-wrap justify-between items-center sticky top-0 z-50">
+    <header class="w-full bg-gray-900/90 backdrop-blur-md border-b border-gray-800 px-6 py-4 flex flex-wrap justify-between items-center sticky top-0 z-50">
         <div class="flex items-center gap-4">
             <div class="flex items-center gap-2">
                 <span class="text-2xl">⚡</span>
@@ -94,11 +97,11 @@
                     MinutePulse HR <span class="text-xs font-normal text-gray-400">(المحطة الرئيسية 5)</span>
                 </h1>
             </div>
-            <button onclick="showToast('تم فتح نافذة تغيير اللوجو بنجاح')" class="text-xs bg-gray-800 hover:bg-gray-700 text-cyan-400 border border-cyan-500/30 px-3 py-1.5 rounded-lg transition cursor-pointer">تغيير اللوجو</button>
+            <button onclick="showToast('تم فتح نافذة تغيير اللوجو بنجاح')" class="text-xs bg-gray-800 hover:bg-gray-700 text-cyan-400 border border-cyan-500/30 px-3 py-1.5 rounded-lg transition cursor-pointer relative z-20">تغيير اللوجو</button>
         </div>
 
-        <nav class="hidden md:flex items-center gap-2 text-sm font-semibold">
-            <button class="bg-cyan-500 text-gray-950 px-4 py-2 rounded-xl shadow-lg shadow-cyan-500/20 cursor-pointer">البطاقات الذكية</button>
+        <nav class="hidden lg:flex items-center gap-1 text-sm font-semibold">
+            <button onclick="showToast('أنت في البطاقات الذكية')" class="bg-cyan-500 text-gray-950 px-3 py-2 rounded-xl shadow-lg shadow-cyan-500/20 cursor-pointer">البطاقات الذكية</button>
             <button onclick="showToast('الانتقال لمتابعة المشرفين')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">متابعة المشرفين</button>
             <button onclick="showToast('الانتقال للحضور اليومي')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الحضور اليومي</button>
             <button onclick="showToast('فتح الكالندر العام')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الكالندر</button>
@@ -121,10 +124,10 @@
         </div>
         
         <div class="flex items-center gap-3">
-            <button onclick="showToast('⚡ تم تحديث البيانات من الشيت بنجاح!')" class="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white px-4 py-2 rounded-xl text-sm font-bold lightning-glow transition cursor-pointer">تحديث من الشيت</button>
-            <button onclick="showToast('✓ تم تحضير اليوم لكل الموظفين بنجاح')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer">تحضير اليوم للكل</button>
-            <button onclick="showToast('📥 جاري تصدير ملف CSV...')" class="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer">تصدير CSV</button>
-            <button onclick="window.print()" class="bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-xl text-sm font-bold border border-gray-700 transition cursor-pointer">طباعة</button>
+            <button onclick="showToast('⚡ تم تحديث البيانات من الشيت بنجاح!')" class="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white px-4 py-2 rounded-xl text-sm font-bold lightning-glow transition cursor-pointer relative z-10">تحديث من الشيت</button>
+            <button onclick="showToast('✓ تم تحضير اليوم لكل الموظفين بنجاح')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer relative z-10">تحضير اليوم للكل</button>
+            <button onclick="showToast('📥 جاري تصدير ملف CSV...')" class="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer relative z-10">تصدير CSV</button>
+            <button onclick="window.print()" class="bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-xl text-sm font-bold border border-gray-700 transition cursor-pointer relative z-10">طباعة</button>
         </div>
     </section>
 
