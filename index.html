@@ -4,284 +4,286 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MinutePulse HR - المحطة الرئيسية</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
-        
-        body {
-            font-family: 'Cairo', sans-serif;
-            background-color: #030712;
-            color: #f3f4f6;
-            overflow-x: hidden;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
+        body { background-color: #030712; color: #f3f4f6; overflow-x: hidden; }
 
         .lightning-bg {
-            position: fixed;
-            top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1;
-            background: 
-                radial-gradient(circle at 20% 30%, rgba(14, 116, 144, 0.15) 0%, transparent 40%),
-                radial-gradient(circle at 80% 70%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
-                linear-gradient(to bottom, #030712, #0b0f19);
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1;
+            background: radial-gradient(circle at 20% 30%, rgba(14, 116, 144, 0.15) 0%, transparent 40%),
+                        radial-gradient(circle at 80% 70%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
+                        linear-gradient(to bottom, #030712, #0b0f19);
         }
 
-        .lightning-overlay {
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%; z-index: -1; opacity: 0.05;
-            background-image: url('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=1920&auto=format&fit=crop');
-            background-size: cover; background-position: center; mix-blend-mode: overlay;
+        header {
+            background: rgba(15, 23, 42, 0.95); border-bottom: 1px solid #1e293b;
+            padding: 15px 30px; display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 100; backdrop-filter: blur(10px);
         }
+        .logo-area { display: flex; align-items: center; gap: 15px; }
+        .logo-area h1 { font-size: 20px; font-weight: 900; background: linear-gradient(to right, #60a5fa, #22d3ee); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        .nav-links { display: flex; gap: 5px; }
+        .nav-links button {
+            background: transparent; border: none; color: #94a3b8; padding: 8px 14px;
+            border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600; transition: 0.2s;
+        }
+        .nav-links button:hover, .nav-links button.active { background: #0891b2; color: #fff; }
+
+        .summary-bar {
+            max-width: 1400px; margin: 20px auto; background: rgba(17, 24, 39, 0.6);
+            border: 1px solid #1f2937; border-radius: 16px; padding: 20px 30px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;
+        }
+        .summary-items { display: flex; gap: 25px; flex-wrap: wrap; font-size: 14px; }
+        .summary-items span { color: #9ca3af; }
+        .summary-items b { color: #38bdf8; }
+
+        .actions-bar { display: flex; gap: 10px; }
+        .btn { padding: 10px 18px; border-radius: 12px; font-size: 14px; font-weight: bold; cursor: pointer; border: none; transition: 0.2s; }
+        .btn-primary { background: linear-gradient(to right, #2563eb, #06b6d4); color: #fff; box-shadow: 0 0 15px rgba(6,182,212,0.3); }
+        .btn-success { background: #059669; color: #fff; }
+        .btn-purple { background: #7c3aed; color: #fff; }
+        .btn-dark { background: #1f2937; color: #fff; border: 1px solid #374151; }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        main { max-width: 1400px; margin: 0 auto; padding: 0 30px 40px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
 
         .glass-card {
-            background: rgba(17, 24, 39, 0.85);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(59, 130, 246, 0.25);
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-            transition: all 0.3s ease;
+            background: rgba(17, 24, 39, 0.85); border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 20px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4); backdrop-filter: blur(10px); transition: 0.3s;
         }
+        .glass-card:hover { border-color: rgba(59, 130, 246, 0.5); transform: translateY(-3px); }
 
-        .glass-card:hover {
-            border-color: rgba(59, 130, 246, 0.6);
-            box-shadow: 0 10px 40px -10px rgba(59, 130, 246, 0.4);
-            transform: translateY(-2px);
-        }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .badge { background: rgba(6, 182, 212, 0.1); color: #22d3ee; border: 1px solid rgba(6, 182, 212, 0.2); padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .card-title { font-size: 18px; font-weight: bold; color: #67e8f9; margin-bottom: 4px; }
+        .card-subtitle { font-size: 12px; color: #9ca3af; margin-bottom: 15px; }
 
-        .lightning-glow {
-            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
-            transition: all 0.2s ease;
-        }
-        .lightning-glow:hover {
-            box-shadow: 0 0 25px rgba(59, 130, 246, 0.8);
-        }
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; background: rgba(3, 7, 18, 0.6); padding: 12px; border-radius: 12px; border: 1px solid #1f2937; margin-bottom: 15px; }
+        .stats-grid span { display: block; font-size: 11px; color: #9ca3af; }
+        .stats-grid b { font-size: 14px; color: #fff; }
 
-        /* Toast Notification */
+        .salary-details { display: flex; flex-direction: column; gap: 8px; font-size: 14px; margin-bottom: 15px; }
+        .salary-row { display: flex; justify-content: space-between; color: #9ca3af; }
+        .salary-row b { color: #fff; }
+        .net-row { border-top: 1px solid #1f2937; padding-top: 8px; font-size: 16px; }
+        .net-row b { color: #22d3ee; font-weight: 900; }
+
+        .card-actions { display: flex; flex-direction: column; gap: 10px; }
+        .loan-input { width: 100%; background: #030712; border: 1px solid #374151; border-radius: 10px; padding: 8px 12px; color: #fff; font-size: 13px; outline: none; }
+        .card-buttons { display: flex; gap: 6px; }
+        .card-buttons button { flex: 1; padding: 8px; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer; border: none; transition: 0.2s; }
+        .btn-loan { background: #059669; color: #fff; }
+        .btn-cal { background: #1f2937; color: #67e8f9; border: 1px solid #374151; }
+        .btn-copy { background: #0891b2; color: #fff; }
+
         #toast {
-            visibility: hidden;
-            min-width: 280px;
-            background-color: #0e7490;
-            color: #fff;
-            text-align: center;
-            border-radius: 12px;
-            padding: 14px;
-            position: fixed;
-            z-index: 9999;
-            left: 50%;
-            bottom: 40px;
-            transform: translateX(-50%);
-            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
-            font-weight: bold;
-            font-size: 14px;
-            border: 1px solid rgba(255,255,255,0.2);
+            visibility: hidden; min-width: 280px; background-color: #0891b2; color: #fff;
+            text-align: center; border-radius: 12px; padding: 14px; position: fixed; z-index: 9999;
+            left: 50%; bottom: 40px; transform: translateX(-50%); box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            font-weight: bold; font-size: 14px; border: 1px solid rgba(255,255,255,0.2);
         }
-        #toast.show {
-            visibility: visible;
-            animation: fadein 0.3s, fadeout 0.3s 2.7s;
-        }
+        #toast.show { visibility: visible; animation: fadein 0.3s, fadeout 0.3s 2.7s; }
         @keyframes fadein { from {bottom: 10px; opacity: 0;} to {bottom: 40px; opacity: 1;} }
         @keyframes fadeout { from {bottom: 40px; opacity: 1;} to {bottom: 10px; opacity: 0;} }
     </style>
 </head>
-<body class="min-h-screen">
+<body>
 
     <div class="lightning-bg"></div>
-    <div class="lightning-overlay"></div>
     <div id="toast">تم تنفيذ العملية بنجاح ⚡</div>
 
     <!-- الشريط العلوي -->
-    <header class="w-full bg-gray-900/90 backdrop-blur-md border-b border-gray-800 px-6 py-4 flex flex-wrap justify-between items-center sticky top-0 z-50">
-        <div class="flex items-center gap-4">
-            <div class="flex items-center gap-2">
-                <span class="text-2xl">⚡</span>
-                <h1 class="text-xl font-black tracking-wider bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
-                    MinutePulse HR <span class="text-xs font-normal text-gray-400">(المحطة الرئيسية 5)</span>
-                </h1>
-            </div>
-            <button onclick="showToast('تم فتح نافذة تغيير اللوجو بنجاح')" class="text-xs bg-gray-800 hover:bg-gray-700 text-cyan-400 border border-cyan-500/30 px-3 py-1.5 rounded-lg transition cursor-pointer relative z-20">تغيير اللوجو</button>
+    <header>
+        <div class="logo-area">
+            <span>⚡</span>
+            <h1>MinutePulse HR <span style="font-size:12px; color:#9ca3af; font-weight:normal;">(المحطة الرئيسية 5)</span></h1>
+            <button id="logoBtn" class="btn btn-dark" style="padding: 5px 10px; font-size: 11px;">تغيير اللوجو</button>
         </div>
-
-        <nav class="hidden lg:flex items-center gap-1 text-sm font-semibold">
-            <button onclick="showToast('أنت في البطاقات الذكية')" class="bg-cyan-500 text-gray-950 px-3 py-2 rounded-xl shadow-lg shadow-cyan-500/20 cursor-pointer">البطاقات الذكية</button>
-            <button onclick="showToast('الانتقال لمتابعة المشرفين')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">متابعة المشرفين</button>
-            <button onclick="showToast('الانتقال للحضور اليومي')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الحضور اليومي</button>
-            <button onclick="showToast('فتح الكالندر العام')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الكالندر</button>
-            <button onclick="showToast('فتح قسم السلف')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">السلف</button>
-            <button onclick="showToast('فتح الإجازات')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الإجازات</button>
-            <button onclick="showToast('فتح إدارة الموظفين')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الموظفين</button>
-            <button onclick="showToast('فتح الإعدادات')" class="text-gray-300 hover:text-white px-3 py-2 transition cursor-pointer">الإعدادات</button>
+        <nav class="nav-links">
+            <button class="active">البطاقات الذكية</button>
+            <button class="nav-item">متابعة المشرفين</button>
+            <button class="nav-item">الحضور اليومي</button>
+            <button class="nav-item">الكالندر</button>
+            <button class="nav-item">السلف</button>
+            <button class="nav-item">الإجازات</button>
+            <button class="nav-item">الموظفين</button>
+            <button class="nav-item">الإعدادات</button>
         </nav>
     </header>
 
     <!-- شريط الملخص -->
-    <section class="max-w-7xl mx-auto px-6 py-6 flex flex-wrap justify-between items-center gap-4 bg-gray-900/40 rounded-2xl border border-gray-800/80 my-6">
-        <div class="flex flex-wrap items-center gap-6 text-sm">
-            <div><span class="text-gray-400">الفترة:</span> <span class="font-bold text-cyan-300">01-12-2026 ← 31-12-2026</span></div>
-            <div><span class="text-gray-400">اليوم:</span> <span class="font-bold text-white">11-12-2026</span></div>
-            <div><span class="text-gray-400">متبقي:</span> <span class="font-bold text-yellow-400">20 يوم</span></div>
-            <div><span class="text-gray-400">مستحق الأيام:</span> <span class="font-bold text-green-400">20384.62</span></div>
-            <div><span class="text-gray-400">السلف:</span> <span class="font-bold text-red-400">0.00</span></div>
-            <div><span class="text-gray-400">الصافي:</span> <span class="font-bold text-cyan-400 text-base">20485.58</span></div>
+    <section class="summary-bar">
+        <div class="summary-items">
+            <div><span>الفترة:</span> <b>01-12-2026 ← 31-12-2026</b></div>
+            <div><span>اليوم:</span> <b>11-12-2026</b></div>
+            <div><span>متبقي:</span> <b style="color:#facc15;">20 يوم</b></div>
+            <div><span>مستحق الأيام:</span> <b style="color:#4ade80;">20384.62</b></div>
+            <div><span>السلف:</span> <b style="color:#f87171;">0.00</b></div>
+            <div><span>الصافي:</span> <b style="color:#22d3ee;">20485.58</b></div>
         </div>
-        
-        <div class="flex items-center gap-3">
-            <button onclick="showToast('⚡ تم تحديث البيانات من الشيت بنجاح!')" class="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white px-4 py-2 rounded-xl text-sm font-bold lightning-glow transition cursor-pointer relative z-10">تحديث من الشيت</button>
-            <button onclick="showToast('✓ تم تحضير اليوم لكل الموظفين بنجاح')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer relative z-10">تحضير اليوم للكل</button>
-            <button onclick="showToast('📥 جاري تصدير ملف CSV...')" class="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer relative z-10">تصدير CSV</button>
-            <button onclick="window.print()" class="bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded-xl text-sm font-bold border border-gray-700 transition cursor-pointer relative z-10">طباعة</button>
+        <div class="actions-bar">
+            <button id="syncBtn" class="btn btn-primary">تحديث من الشيت</button>
+            <button id="prepareBtn" class="btn btn-success">تحضير اليوم للكل</button>
+            <button id="csvBtn" class="btn btn-purple">تصدير CSV</button>
+            <button id="printBtn" class="btn btn-dark">طباعة</button>
         </div>
     </section>
 
     <!-- البطاقات الذكية -->
-    <main class="max-w-7xl mx-auto px-6 pb-12">
-        <div class="flex justify-between items-center mb-6">
-            <div class="flex items-center gap-3">
-                <button class="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-blue-600/30 cursor-pointer">الشهر الحالي الذكي</button>
-                <button onclick="showToast('عرض الاستثناءات فقط')" class="bg-gray-800/80 hover:bg-gray-800 text-gray-300 px-4 py-2 rounded-xl text-sm border border-gray-700 transition cursor-pointer">الاستثناءات فقط</button>
+    <main>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-primary" style="padding: 8px 16px;">الشهر الحالي الذكي</button>
+                <button id="exceptionsBtn" class="btn btn-dark" style="padding: 8px 16px;">الاستثناءات فقط</button>
             </div>
-            <div class="relative w-72">
-                <input type="text" id="searchInput" onkeyup="filterEmployees()" placeholder="البحث بالاسم أو الوظيفة..." class="w-full bg-gray-900/90 border border-gray-700 rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-cyan-400 transition">
+            <div>
+                <input type="text" id="searchInput" placeholder="البحث بالاسم أو الوظيفة..." style="width: 280px; background: #0b0f19; border: 1px solid #374151; border-radius: 12px; padding: 10px 15px; color: #fff; font-size: 13px; outline: none;">
             </div>
         </div>
 
-        <!-- شبكة البطاقات -->
-        <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="grid" id="cardsGrid">
             
             <!-- بطاقة 1 -->
-            <div class="glass-card employee-card rounded-2xl p-5 flex flex-col justify-between" data-name="ahmed arfa">
+            <div class="glass-card employee-card" data-name="ahmed arfa">
                 <div>
-                    <div class="flex justify-between items-start mb-3">
-                        <span class="bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-xs px-2.5 py-1 rounded-full font-semibold">منتظم</span>
-                        <button onclick="showToast('إجراءات أحمد عرفة')" class="text-xs text-gray-400 hover:text-white border border-gray-700 px-2 py-1 rounded-lg cursor-pointer">إجراءات</button>
+                    <div class="card-header">
+                        <span class="badge">منتظم</span>
+                        <button class="btn btn-dark action-btn" style="padding: 2px 8px; font-size: 11px;">إجراءات</button>
                     </div>
-                    <h3 class="text-lg font-bold text-cyan-300 mb-1">ahmed arfa</h3>
-                    <p class="text-xs text-gray-400 mb-4">poc • 09:00-17:00</p>
+                    <div class="card-title">ahmed arfa</div>
+                    <div class="card-subtitle">poc • 09:00-17:00</div>
 
-                    <div class="grid grid-cols-4 gap-2 text-center bg-gray-900/60 rounded-xl p-3 mb-4 border border-gray-800">
-                        <div><span class="block text-xs text-gray-400">حضور</span><span class="text-sm font-bold text-white">10</span></div>
-                        <div><span class="block text-xs text-gray-400">غياب</span><span class="text-sm font-bold text-red-400">0</span></div>
-                        <div><span class="block text-xs text-gray-400">تأخير</span><span class="text-sm font-bold text-yellow-400">0د</span></div>
-                        <div><span class="block text-xs text-gray-400">إضافي</span><span class="text-sm font-bold text-green-400">0د</span></div>
+                    <div class="stats-grid">
+                        <div><span>حضور</span><b>10</b></div>
+                        <div><span>غياب</span><b style="color:#f87171;">0</b></div>
+                        <div><span>تأخير</span><b style="color:#facc15;">0د</b></div>
+                        <div><span>إضافي</span><b style="color:#4ade80;">0د</b></div>
                     </div>
 
-                    <div class="space-y-1.5 text-sm mb-4">
-                        <div class="flex justify-between"><span class="text-gray-400">يومي:</span> <span class="font-semibold text-white">385</span></div>
-                        <div class="flex justify-between"><span class="text-gray-400">أيام (11):</span> <span class="font-semibold text-white">4231</span></div>
-                        <div class="flex justify-between"><span class="text-gray-400">سلف:</span> <span class="loan-display font-semibold text-red-400">0.00</span></div>
-                        <div class="flex justify-between text-base border-t border-gray-800 pt-2"><span class="text-cyan-400 font-bold">صافي:</span> <span class="net-display font-black text-cyan-300">4230.77</span></div>
+                    <div class="salary-details">
+                        <div class="salary-row"><span>يومي:</span> <b>385</b></div>
+                        <div class="salary-row"><span>أيام (11):</span> <b>4231</b></div>
+                        <div class="salary-row"><span>سلف:</span> <b class="loan-display" style="color:#f87171;">0.00</b></div>
+                        <div class="salary-row net-row"><span>صافي:</span> <b class="net-display">4230.77</b></div>
                     </div>
                 </div>
 
-                <div class="space-y-2">
-                    <input type="number" placeholder="سلفة فورية..." class="loan-input w-full bg-gray-900 border border-gray-700/80 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400">
-                    <div class="flex gap-2">
-                        <button onclick="addLoan(this, 4230.77)" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">+ سلفة</button>
-                        <button onclick="showToast('فتح كالندر أحمد عرفة')" class="flex-1 bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-gray-700 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">الكالندر</button>
-                        <button onclick="showToast('تم نسخ بيانات أحمد عرفة')" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">نسخ</button>
+                <div class="card-actions">
+                    <input type="number" placeholder="سلفة فورية..." class="loan-input">
+                    <div class="card-buttons">
+                        <button class="btn-loan" data-original="4230.77">+ سلفة</button>
+                        <button class="btn-cal">الكالندر</button>
+                        <button class="btn-copy">نسخ</button>
                     </div>
                 </div>
             </div>
 
             <!-- بطاقة 2 -->
-            <div class="glass-card employee-card rounded-2xl p-5 flex flex-col justify-between" data-name="ahmed sahban">
+            <div class="glass-card employee-card" data-name="ahmed sahban">
                 <div>
-                    <div class="flex justify-between items-start mb-3">
-                        <span class="bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-xs px-2.5 py-1 rounded-full font-semibold">منتظم</span>
-                        <button onclick="showToast('إجراءات أحمد سحبان')" class="text-xs text-gray-400 hover:text-white border border-gray-700 px-2 py-1 rounded-lg cursor-pointer">إجراءات</button>
+                    <div class="card-header">
+                        <span class="badge">منتظم</span>
+                        <button class="btn btn-dark action-btn" style="padding: 2px 8px; font-size: 11px;">إجراءات</button>
                     </div>
-                    <h3 class="text-lg font-bold text-cyan-300 mb-1">ahmed sahban</h3>
-                    <p class="text-xs text-gray-400 mb-4">poc • 01:00-09:00</p>
+                    <div class="card-title">ahmed sahban</div>
+                    <div class="card-subtitle">poc • 01:00-09:00</div>
 
-                    <div class="grid grid-cols-4 gap-2 text-center bg-gray-900/60 rounded-xl p-3 mb-4 border border-gray-800">
-                        <div><span class="block text-xs text-gray-400">حضور</span><span class="text-sm font-bold text-white">9</span></div>
-                        <div><span class="block text-xs text-gray-400">غياب</span><span class="text-sm font-bold text-red-400">0</span></div>
-                        <div><span class="block text-xs text-gray-400">تأخير</span><span class="text-sm font-bold text-yellow-400">60د</span></div>
-                        <div><span class="block text-xs text-gray-400">إضافي</span><span class="text-sm font-bold text-green-400">0د</span></div>
+                    <div class="stats-grid">
+                        <div><span>حضور</span><b>9</b></div>
+                        <div><span>غياب</span><b style="color:#f87171;">0</b></div>
+                        <div><span>تأخير</span><b style="color:#facc15;">60د</b></div>
+                        <div><span>إضافي</span><b style="color:#4ade80;">0د</b></div>
                     </div>
 
-                    <div class="space-y-1.5 text-sm mb-4">
-                        <div class="flex justify-between"><span class="text-gray-400">يومي:</span> <span class="font-semibold text-white">346</span></div>
-                        <div class="flex justify-between"><span class="text-gray-400">أيام (11):</span> <span class="font-semibold text-white">3808</span></div>
-                        <div class="flex justify-between"><span class="text-gray-400">سلف:</span> <span class="loan-display font-semibold text-red-400">0.00</span></div>
-                        <div class="flex justify-between text-base border-t border-gray-800 pt-2"><span class="text-cyan-400 font-bold">صافي:</span> <span class="net-display font-black text-cyan-300">3764.42</span></div>
+                    <div class="salary-details">
+                        <div class="salary-row"><span>يومي:</span> <b>346</b></div>
+                        <div class="salary-row"><span>أيام (11):</span> <b>3808</b></div>
+                        <div class="salary-row"><span>سلف:</span> <b class="loan-display" style="color:#f87171;">0.00</b></div>
+                        <div class="salary-row net-row"><span>صافي:</span> <b class="net-display">3764.42</b></div>
                     </div>
                 </div>
 
-                <div class="space-y-2">
-                    <input type="number" placeholder="سلفة فورية..." class="loan-input w-full bg-gray-900 border border-gray-700/80 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400">
-                    <div class="flex gap-2">
-                        <button onclick="addLoan(this, 3764.42)" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">+ سلفة</button>
-                        <button onclick="showToast('فتح كالندر أحمد سحبان')" class="flex-1 bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-gray-700 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">الكالندر</button>
-                        <button onclick="showToast('تم نسخ بيانات أحمد سحبان')" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">نسخ</button>
+                <div class="card-actions">
+                    <input type="number" placeholder="سلفة فورية..." class="loan-input">
+                    <div class="card-buttons">
+                        <button class="btn-loan" data-original="3764.42">+ سلفة</button>
+                        <button class="btn-cal">الكالندر</button>
+                        <button class="btn-copy">نسخ</button>
                     </div>
                 </div>
             </div>
 
             <!-- بطاقة 3 -->
-            <div class="glass-card employee-card rounded-2xl p-5 flex flex-col justify-between" data-name="omar ayman">
+            <div class="glass-card employee-card" data-name="omar ayman">
                 <div>
-                    <div class="flex justify-between items-start mb-3">
-                        <span class="bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-xs px-2.5 py-1 rounded-full font-semibold">منتظم</span>
-                        <button onclick="showToast('إجراءات عمر أيمن')" class="text-xs text-gray-400 hover:text-white border border-gray-700 px-2 py-1 rounded-lg cursor-pointer">إجراءات</button>
+                    <div class="card-header">
+                        <span class="badge">منتظم</span>
+                        <button class="btn btn-dark action-btn" style="padding: 2px 8px; font-size: 11px;">إجراءات</button>
                     </div>
-                    <h3 class="text-lg font-bold text-cyan-300 mb-1">omar ayman</h3>
-                    <p class="text-xs text-gray-400 mb-4">poc • 17:00-01:00</p>
+                    <div class="card-title">omar ayman</div>
+                    <div class="card-subtitle">poc • 17:00-01:00</div>
 
-                    <div class="grid grid-cols-4 gap-2 text-center bg-gray-900/60 rounded-xl p-3 mb-4 border border-gray-800">
-                        <div><span class="block text-xs text-gray-400">حضور</span><span class="text-sm font-bold text-white">10</span></div>
-                        <div><span class="block text-xs text-gray-400">غياب</span><span class="text-sm font-bold text-red-400">0</span></div>
-                        <div><span class="block text-xs text-gray-400">تأخير</span><span class="text-sm font-bold text-yellow-400">0د</span></div>
-                        <div><span class="block text-xs text-gray-400">إضافي</span><span class="text-sm font-bold text-green-400">60د</span></div>
+                    <div class="stats-grid">
+                        <div><span>حضور</span><b>10</b></div>
+                        <div><span>غياب</span><b style="color:#f87171;">0</b></div>
+                        <div><span>تأخير</span><b style="color:#facc15;">0د</b></div>
+                        <div><span>إضافي</span><b style="color:#4ade80;">60د</b></div>
                     </div>
 
-                    <div class="space-y-1.5 text-sm mb-4">
-                        <div class="flex justify-between"><span class="text-gray-400">يومي:</span> <span class="font-semibold text-white">346</span></div>
-                        <div class="flex justify-between"><span class="text-gray-400">أيام (11):</span> <span class="font-semibold text-white">3808</span></div>
-                        <div class="flex justify-between"><span class="text-gray-400">سلف:</span> <span class="loan-display font-semibold text-red-400">0.00</span></div>
-                        <div class="flex justify-between text-base border-t border-gray-800 pt-2"><span class="text-cyan-400 font-bold">صافي:</span> <span class="net-display font-black text-cyan-300">3850.96</span></div>
+                    <div class="salary-details">
+                        <div class="salary-row"><span>يومي:</span> <b>346</b></div>
+                        <div class="salary-row"><span>أيام (11):</span> <b>3808</b></div>
+                        <div class="salary-row"><span>سلف:</span> <b class="loan-display" style="color:#f87171;">0.00</b></div>
+                        <div class="salary-row net-row"><span>صافي:</span> <b class="net-display">3850.96</b></div>
                     </div>
                 </div>
 
-                <div class="space-y-2">
-                    <input type="number" placeholder="سلفة فورية..." class="loan-input w-full bg-gray-900 border border-gray-700/80 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400">
-                    <div class="flex gap-2">
-                        <button onclick="addLoan(this, 3850.96)" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">+ سلفة</button>
-                        <button onclick="showToast('فتح كالندر عمر أيمن')" class="flex-1 bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-gray-700 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">الكالندر</button>
-                        <button onclick="showToast('تم نسخ بيانات عمر أيمن')" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">نسخ</button>
+                <div class="card-actions">
+                    <input type="number" placeholder="سلفة فورية..." class="loan-input">
+                    <div class="card-buttons">
+                        <button class="btn-loan" data-original="3850.96">+ سلفة</button>
+                        <button class="btn-cal">الكالندر</button>
+                        <button class="btn-copy">نسخ</button>
                     </div>
                 </div>
             </div>
 
             <!-- بطاقة 4 -->
-            <div class="glass-card employee-card rounded-2xl p-5 flex flex-col justify-between" data-name="mohamed fawzy">
+            <div class="glass-card employee-card" data-name="mohamed fawzy">
                 <div>
-                    <div class="flex justify-between items-start mb-3">
-                        <span class="bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-xs px-2.5 py-1 rounded-full font-semibold">منتظم</span>
-                        <button onclick="showToast('إجراءات محمد فوزي')" class="text-xs text-gray-400 hover:text-white border border-gray-700 px-2 py-1 rounded-lg cursor-pointer">إجراءات</button>
+                    <div class="card-header">
+                        <span class="badge">منتظم</span>
+                        <button class="btn btn-dark action-btn" style="padding: 2px 8px; font-size: 11px;">إجراءات</button>
                     </div>
-                    <h3 class="text-lg font-bold text-cyan-300 mb-1">mohamed fawzy</h3>
-                    <p class="text-xs text-gray-400 mb-4">poc • 17:00-01:00</p>
+                    <div class="card-title">mohamed fawzy</div>
+                    <div class="card-subtitle">poc • 17:00-01:00</div>
 
-                    <div class="grid grid-cols-4 gap-2 text-center bg-gray-900/60 rounded-xl p-3 mb-4 border border-gray-800">
-                        <div><span class="block text-xs text-gray-400">حضور</span><span class="text-sm font-bold text-white">10</span></div>
-                        <div><span class="block text-xs text-gray-400">غياب</span><span class="text-sm font-bold text-red-400">0</span></div>
-                        <div><span class="block text-xs text-gray-400">تأخير</span><span class="text-sm font-bold text-yellow-400">0د</span></div>
-                        <div><span class="block text-xs text-gray-400">إضافي</span><span class="text-sm font-bold text-green-400">60د</span></div>
+                    <div class="stats-grid">
+                        <div><span>حضور</span><b>10</b></div>
+                        <div><span>غياب</span><b style="color:#f87171;">0</b></div>
+                        <div><span>تأخير</span><b style="color:#facc15;">0د</b></div>
+                        <div><span>إضافي</span><b style="color:#4ade80;">60د</b></div>
                     </div>
 
-                    <div class="space-y-1.5 text-sm mb-4">
-                        <div class="flex justify-between"><span class="text-gray-400">يومي:</span> <span class="font-semibold text-white">346</span></div>
-                        <div class="flex justify-between"><span class="text-gray-400">أيام (11):</span> <span class="font-semibold text-white">3462</span></div>
-                        <div class="flex justify-between"><span class="text-gray-400">سلف:</span> <span class="loan-display font-semibold text-red-400">0.00</span></div>
-                        <div class="flex justify-between text-base border-t border-gray-800 pt-2"><span class="text-cyan-400 font-bold">صافي:</span> <span class="net-display font-black text-cyan-300">3504.81</span></div>
+                    <div class="salary-details">
+                        <div class="salary-row"><span>يومي:</span> <b>346</b></div>
+                        <div class="salary-row"><span>أيام (11):</span> <b>3462</b></div>
+                        <div class="salary-row"><span>سلف:</span> <b class="loan-display" style="color:#f87171;">0.00</b></div>
+                        <div class="salary-row net-row"><span>صافي:</span> <b class="net-display">3504.81</b></div>
                     </div>
                 </div>
 
-                <div class="space-y-2">
-                    <input type="number" placeholder="سلفة فورية..." class="loan-input w-full bg-gray-900 border border-gray-700/80 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400">
-                    <div class="flex gap-2">
-                        <button onclick="addLoan(this, 3504.81)" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">+ سلفة</button>
-                        <button onclick="showToast('فتح كالندر محمد فوزي')" class="flex-1 bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-gray-700 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">الكالندر</button>
-                        <button onclick="showToast('تم نسخ بيانات محمد فوزي')" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">نسخ</button>
+                <div class="card-actions">
+                    <input type="number" placeholder="سلفة فورية..." class="loan-input">
+                    <div class="card-buttons">
+                        <button class="btn-loan" data-original="3504.81">+ سلفة</button>
+                        <button class="btn-cal">الكالندر</button>
+                        <button class="btn-copy">نسخ</button>
                     </div>
                 </div>
             </div>
@@ -290,46 +292,62 @@
     </main>
 
     <script>
-        function showToast(message) {
-            const toast = document.getElementById("toast");
-            toast.innerText = message;
-            toast.className = "show";
-            setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+        function showToast(msg) {
+            const t = document.getElementById("toast");
+            t.innerText = msg;
+            t.className = "show";
+            setTimeout(() => { t.className = ""; }, 3000);
         }
 
-        function addLoan(button, originalNet) {
-            const card = button.closest('.glass-card');
-            const input = card.querySelector('.loan-input');
-            const loanDisplay = card.querySelector('.loan-display');
-            const netDisplay = card.querySelector('.net-display');
+        // ربط أزرار القائمة العليا
+        document.getElementById("logoBtn").addEventListener('click', () => showToast('تغيير اللوجو'));
+        document.getElementById("syncBtn").addEventListener('click', () => showToast('⚡ تم تحديث البيانات من الشيت بنجاح!'));
+        document.getElementById("prepareBtn").addEventListener('click', () => showToast('✓ تم تحضير اليوم لكل الموظفين'));
+        document.getElementById("csvBtn").addEventListener('click', () => showToast('📥 جاري تصدير ملف CSV...'));
+        document.getElementById("printBtn").addEventListener('click', () => window.print());
+        document.getElementById("exceptionsBtn").addEventListener('click', () => showToast('عرض الاستثناءات فقط'));
 
-            const loanAmount = parseFloat(input.value);
-            if (isNaN(loanAmount) || loanAmount <= 0) {
-                showToast("⚠️ برجاء إدخال مبلغ سلفة صحيح!");
-                return;
-            }
+        document.querySelectorAll('.nav-item').forEach(btn => {
+            btn.addEventListener('click', (e) => showToast('الانتقال إلى: ' + e.target.innerText));
+        });
 
-            loanDisplay.innerText = loanAmount.toFixed(2);
-            const newNet = originalNet - loanAmount;
-            netDisplay.innerText = newNet.toFixed(2);
-
-            input.value = '';
-            showToast(`⚡ تمت إضافة سلفة بقيمة ${loanAmount} بنجاح!`);
-        }
-
-        function filterEmployees() {
-            const query = document.getElementById('searchInput').value.toLowerCase();
-            const cards = document.querySelectorAll('.employee-card');
-
-            cards.forEach(card => {
-                const name = card.getAttribute('data-name');
-                if (name.includes(query)) {
-                    card.style.display = "flex";
-                } else {
-                    card.style.display = "none";
-                }
+        // ربط أزرار البطاقات السلف والكالندر والنسخ
+        document.querySelectorAll('.employee-card').forEach(card => {
+            const name = card.querySelector('.card-title').innerText;
+            
+            card.querySelector('.action-btn').addEventListener('click', () => showToast('إجراءات الموظف: ' + name));
+            
+            card.querySelector('.btn-cal').addEventListener('click', () => showToast('فتح كالندر الموظف: ' + name));
+            
+            card.querySelector('.btn-copy').addEventListener('click', () => {
+                showToast('تم نسخ بيانات الموظف: ' + name);
             });
-        }
+
+            const loanBtn = card.querySelector('.btn-loan');
+            const originalNet = parseFloat(loanBtn.getAttribute('data-original'));
+            
+            loanBtn.addEventListener('click', () => {
+                const input = card.querySelector('.loan-input');
+                const val = parseFloat(input.value);
+                if (isNaN(val) || val <= 0) {
+                    showToast('⚠️ برجاء إدخال مبلغ سلفة صحيح!');
+                    return;
+                }
+                card.querySelector('.loan-display').innerText = val.toFixed(2);
+                card.querySelector('.net-display').innerText = (originalNet - val).toFixed(2);
+                input.value = '';
+                showToast(`⚡ تمت إضافة سلفة بقيمة ${val} لـ ${name}`);
+            });
+        });
+
+        // البحث الحي
+        document.getElementById('searchInput').addEventListener('keyup', (e) => {
+            const q = e.target.value.toLowerCase();
+            document.querySelectorAll('.employee-card').forEach(card => {
+                const name = card.getAttribute('data-name');
+                card.style.display = name.includes(q) ? "flex" : "none";
+            });
+        });
     </script>
 </body>
 </html>
